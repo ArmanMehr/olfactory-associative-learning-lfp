@@ -77,7 +77,8 @@ def plot_highlight_intime(twin: tuple[float, float], ax: Optional[Axes] = None) 
 def plot_mesh_colorbar(
     mesh: QuadMesh,
     fig: Figure,
-    ax: np.ndarray | Axes,
+    ax: np.ndarray | Axes | None = None,
+    parent_axes: list[Axes] | None = None,
     location: str = "right",
     shrink: float = 1,
     pad: float = 0,
@@ -86,15 +87,25 @@ def plot_mesh_colorbar(
     label_loc: str = "center",
     **kwargs,
 ) -> tuple[Figure, Axes | np.ndarray]:
-    if isinstance(ax, np.ndarray):
-        for a in ax:
-            a = cast(Axes, a)
-            a.set_visible(False)
+    if parent_axes is not None:
+        parent: Any = parent_axes
+        if ax is not None:
+            if isinstance(ax, np.ndarray):
+                for a in ax:
+                    cast(Axes, a).set_visible(False)
+            else:
+                ax.set_visible(False)
     else:
-        ax.set_visible(False)
+        ax = plt.gca() if ax is None else ax
+        parent = ax
+        if isinstance(parent, np.ndarray):
+            for a in parent:
+                cast(Axes, a).set_visible(False)
+        else:
+            parent.set_visible(False)
     cbar = fig.colorbar(
         mesh,
-        ax=ax,
+        ax=parent,
         location=location,
         shrink=shrink,
         pad=pad,
@@ -108,7 +119,7 @@ def plot_mesh_colorbar(
     if label is not None:
         cbar.set_label(label, loc=label_loc)
 
-    return fig, ax
+    return fig, ax if ax is not None else fig.axes[-1]
 
 
 def plot_bar(

@@ -135,15 +135,16 @@ class ColorbarPlotter(Plotter):
     pad: float = 0
     label: str | None = None
     label_loc: str = "center"
+    parent_axes: list[Axes] | None = None
 
     def plot(self, ax: Optional[Axes | np.ndarray] = None) -> None:  # type: ignore
-        ax = plt.gca() if ax is None else ax
         if getattr(self, "mesh", None) is None:
             raise ValueError("mesh attribute must be set before plotting")
         plot_mesh_colorbar(
             self.mesh,
             fig=self.fig,
             ax=ax,
+            parent_axes=self.parent_axes,
             location=self.location,
             shrink=self.shrink,
             pad=self.pad,

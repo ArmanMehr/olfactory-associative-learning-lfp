@@ -100,9 +100,11 @@ def plot_spow_tf(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
 
     trial_labels = TrialLabels()
     mesh: QuadMesh | None = None
+    spec_axes: list = []
     for row in range(2):
         for col in range(2):
             ax = fig.add_subplot(gs_inner[row, col])
+            spec_axes.append(ax)
 
             trlab = trial_labels.get_filters(half=col, appetite=row)
             spow_tmp = filter_average_spectrogram_over_trials(
@@ -133,18 +135,17 @@ def plot_spow_tf(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
     if mesh is None:
         raise ValueError("No spectrogram mesh was created.")
 
-    axes_cbar = config.spow_tf_cbar
-    ax_cbar = fig.add_subplot(gs[axes_cbar[0], axes_cbar[1]])
     ColorbarPlotter(
         mesh=mesh,
         fig=fig,
-        location="left",
-        pad=0.6,
-        ticks_pos="right",
+        parent_axes=spec_axes,
+        location="right",
         shrink=0.75,
+        pad=0.02,
+        ticks_pos="right",
         label=config.pow_unit,
         label_loc="center",
-    ).plot(ax_cbar)
+    ).plot()
 
 
 def plot_spow_intime(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:

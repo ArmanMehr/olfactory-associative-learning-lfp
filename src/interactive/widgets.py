@@ -135,25 +135,27 @@ class MatchTuple(TypeMatcher):
             col_idx = i * 2
             with cols[col_idx]:
                 if is_optional:
-                    is_none = st.checkbox(
-                        "None",
-                        value=(fdefault is None),
-                        key=f"{key}_{i}_none",
-                        label_visibility="collapsed",
-                    )
-                    display_val = (
-                        0
-                        if fdefault is None
-                        else (int(fdefault) if ftype is int else float(fdefault))
-                    )
-                    v = st.number_input(
-                        label=f"{_friendly(name)} [{i + 1}]",
-                        label_visibility="collapsed",
-                        value=display_val,
-                        disabled=is_none,
-                        key=f"{key}_{i}",
-                        step=1 if ftype is int else None,
-                    )
+                    inner = st.columns([2, 8])
+                    with inner[0]:
+                        is_none = st.checkbox(
+                            "∞",
+                            value=(fdefault is None),
+                            key=f"{key}_{i}_none",
+                        )
+                    with inner[1]:
+                        display_val = (
+                            0
+                            if fdefault is None
+                            else (int(fdefault) if ftype is int else float(fdefault))
+                        )
+                        v = st.number_input(
+                            label=f"{_friendly(name)} [{i + 1}]",
+                            label_visibility="collapsed",
+                            value=display_val,
+                            disabled=is_none,
+                            key=f"{key}_{i}",
+                            step=1 if ftype is int else None,
+                        )
                     values.append(None if is_none else v)
                 else:
                     cast_val = int(fdefault) if ftype is int else float(fdefault)
