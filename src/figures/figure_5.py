@@ -58,7 +58,7 @@ class Figure5Config(BaseModel):
     )
     across_twin_op: tuple[Literal["avg", "max"], Literal["avg", "max"]] = ("avg", "max")
 
-    ma_ord: int = 6
+    ma_ord: int = 1
     ma_kernel: Literal["filtfilt", "filt"] = "filt"
     colors: tuple[list[str], list[str]] = Field(
         default_factory=lambda: (
@@ -81,7 +81,7 @@ class Figure5Config(BaseModel):
     figure_name: str = "figure_5"
     dpi: int = 300
 
-    use_full_pac: bool = True
+    use_full_pac: bool = False
 
 
 def _intime_preprocessing_pipeline(
@@ -267,3 +267,7 @@ def generate_figure_5(
             open_in_system=open_in_system,
         )
     return fig
+
+
+if __name__ == "__main__":
+    generate_figure_5(open_in_system=True)

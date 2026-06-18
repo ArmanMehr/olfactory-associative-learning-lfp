@@ -117,10 +117,10 @@ def plot_sup_fig_2(config: SupFigure2Config) -> Figure:
 def generate_sup_fig_2(
     config: SupFigure2Config = SupFigure2Config(),
     open_in_system: bool = False,
-    savefig: bool = True,
+    save: bool = True,
 ) -> Figure:
     fig = plot_sup_fig_2(config)
-    if savefig:
+    if save:
         save_figure(
             fig,
             figure_name=config.figure_name,
@@ -131,4 +131,4 @@ def generate_sup_fig_2(
 
 
 if __name__ == "__main__":
-    generate_sup_fig_2(open_in_system=True, savefig=True)
+    generate_sup_fig_2(open_in_system=True, save=True)

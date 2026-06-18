@@ -68,7 +68,7 @@ class Figure4Config(BaseModel):
     remove_badepochs: bool = True
 
     twin_como: list[TimeWindow] = Field(
-        default_factory=lambda: [(-0.5, 0), (0, 0.5), (0.5, 1.0), (1.0, 1.5)]
+        default=[(-0.5, 0), (0, 0.5), (0.5, 1.0), (1.0, 1.5)]
     )
     fph_lim: tuple[float, float] = (3, 14)
     famp_lim: tuple[float, float] = (30, 90)
@@ -631,6 +631,7 @@ def plot_pac_corr(fig: Figure, gs: GridSpec, config: Figure4Config):
         config=config, include_moving_average=True, include_time_lim=False
     )
     pac = pac.apply_operation(LimitDataTime(time_limits=config.peak_tlim, axis=-1))
+    logger.info(np.any(pac.data) < 0)
     peaks = _find_pac_peaks(pac, config)
     trials = np.arange(peaks.shape[0]) + 1
 
@@ -775,3 +776,7 @@ def generate_figure_4(
             open_in_system=open_in_system,
         )
     return fig
+
+
+if __name__ == "__main__":
+    generate_figure_4(open_in_system=True)

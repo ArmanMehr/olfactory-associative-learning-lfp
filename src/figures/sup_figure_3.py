@@ -20,4 +20,4 @@ def generate_sup_fig_3(
 
 
 if __name__ == "__main__":
-    generate_sup_fig_3()
+    generate_sup_fig_3(open_in_system=True)

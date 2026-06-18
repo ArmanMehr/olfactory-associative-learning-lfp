@@ -43,7 +43,7 @@ class Configs(BaseSettings):
     PAC_CHUNK_FILE_PREFIX: str = "chunk-"
     DEFAULT_N_CHUNKS: int = 8
     PAC_TWIN_ROUTE: Callable[[tuple[float, float]], str] = lambda twin: (
-        f"{twin[0]}s-{twin[1]}s"
+        f"{twin[0]:g}s-{twin[1]:g}s"
     )
     PAC_CHANS_ROUTE: Callable[[tuple[int, int]], str] = lambda chans: (
         f"ch{chans[0]}-ch{chans[1]}"

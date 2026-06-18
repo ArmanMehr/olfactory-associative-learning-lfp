@@ -44,11 +44,13 @@ class Figure2Config(BaseModel):
     flim_tf: tuple[float, float] = (2.5, 12.5)
     tlim_intime: tuple[float, float] = (-0.06, 6)
     tlim_tf: tuple[float, float] = (-0.06, 6)
-    # clim: tuple[float, float] = (-0.04, 0.04)
-    clim: tuple[float, float] = (0, 0.10)
     twin_comp: tuple[float, float] = (3, 4.5)
     freq_comp: tuple[float, float] = (6, 11)
     twin_trend_op: tuple[float, float] = (0, 3)
+
+    clim_spectrogram: tuple[float | None, float | None] = (0, 0.10)
+    clim_time_trial: tuple[float | None, float | None] = (None, None)
+
     across_twin_op: Literal["avg", "max"] = "max"
     ma_ord: int = 16
     ma_kernel: Literal["filt", "filtfilt"] = "filt"
@@ -118,8 +120,8 @@ def plot_spow_tf(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
                 xvec=time,
                 yvec=freqs,
                 shading="gouraud",
-                vmin=config.clim[0],
-                vmax=config.clim[1],
+                vmin=config.clim_spectrogram[0],
+                vmax=config.clim_spectrogram[1],
                 rectangle=rectangle,
             )
             ax.set_xlabel(xlabel, fontsize=10)
@@ -291,7 +293,8 @@ def plot_spow_time_trial(fig: Figure, gs: GridSpec, config: Figure2Config) -> No
         data=[spow_data],
         xvec=time,
         yvec=trials,
-        # vmin=0,
+        vmin=config.clim_time_trial[0],
+        vmax=config.clim_time_trial[1],
         colorbar=True,
         cbar_location="top",
         cbar_shrink=0.75,
@@ -347,7 +350,7 @@ def plot_spow_trend(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
 def generate_figure_2(
     config: Figure2Config = Figure2Config(),
     open_in_system: bool = False,
-    savefig: bool = True,
+    save: bool = True,
 ) -> Figure:
     fig, gs = make_figure(
         grid_dimensions=config.grid_dimensions, fig_grid_coeff=config.fig_grid_coeff
@@ -357,7 +360,7 @@ def generate_figure_2(
     plot_spow_bars(fig, gs, config=config)
     plot_spow_time_trial(fig, gs, config=config)
     plot_spow_trend(fig, gs, config=config)
-    if savefig:
+    if save:
         save_figure(
             fig,
             figure_name=config.figure_name,
@@ -365,3 +368,7 @@ def generate_figure_2(
             open_in_system=open_in_system,
         )
     return fig
+
+
+if __name__ == "__main__":
+    generate_figure_2(open_in_system=True)
