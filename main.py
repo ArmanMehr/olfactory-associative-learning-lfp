@@ -24,8 +24,6 @@ from setup_logging import setup_logging
 from utils.file_utils import differentiate_config
 
 default_configs = get_configs()
-
-
 setup_logging(level=default_configs.LOG_LEVEL)
 
 

@@ -31,7 +31,7 @@ def _dump_config(config: Any) -> str:
 
 
 def main() -> None:
-    st.set_page_config(layout="wide", page_title="Neural Data Figures")
+    st.set_page_config(layout="wide", page_title="Paper Figures")
 
     page = _select_page()
 

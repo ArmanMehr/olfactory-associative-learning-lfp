@@ -39,6 +39,7 @@ from operations import (
     remove_bad_epochs_in_population,
 )
 from plotters import (
+    ColorbarPlotter,
     ComparisonIntimePlotter,
     CorrelationPlotter,
     MeshPlotter,
@@ -286,7 +287,7 @@ def plot_pac_como_single(
     xlabel: Optional[str] = None,
     ylabel: Optional[str] = None,
     title: Optional[str] = None,
-) -> None:
+) -> MeshPlotter:
     averged_como = pac_diff.data.mean(axis=0).T
     fph = pac_diff.pop_data[0].fph
     famp = pac_diff.pop_data[0].famp
@@ -309,6 +310,7 @@ def plot_pac_como_single(
         rectangle=rectangle,
     )
     plotter.plot(ax)
+    return plotter
 
 
 def _load_all_twin_diffs(
@@ -505,10 +507,13 @@ def plot_pac_como(fig: Figure, gs: GridSpec, config: Figure4Config) -> None:
     vmin, vmax = _compute_como_clim(twin_diffs)
     correction_coef = len(twin_diffs) * len(twin_diffs[0])
 
+    spec_axes: list = []
+    plotter = MeshPlotter(data=[], xvec=np.array([]), yvec=np.array([]))
     for i, diffs in enumerate(twin_diffs):
         for half_idx, pac_diff in enumerate(diffs):
             ax = fig.add_subplot(inner_gs[i, 2 * half_idx : 2 * (half_idx + 1)])
-            plot_pac_como_single(
+            spec_axes.append(ax)
+            plotter = plot_pac_como_single(
                 ax=ax, pac_diff=pac_diff, config=config, clim=(vmin, vmax)
             )
             if i == len(twin_diffs) - 1:
@@ -525,6 +530,17 @@ def plot_pac_como(fig: Figure, gs: GridSpec, config: Figure4Config) -> None:
             correction_coef=correction_coef,
             labels=list(trlab.half_labels_ac),
         )
+
+    ColorbarPlotter(
+        mesh=plotter.get_mesh(),
+        fig=fig,
+        parent_axes=spec_axes,
+        location="top",
+        shrink=0.75,
+        pad=0.02,
+        label=config.pac_diff_unit,
+        label_loc="center",
+    ).plot()
 
 
 def plot_pac_trial_time(fig: Figure, gs: GridSpec, config: Figure4Config):
