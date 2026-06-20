@@ -14,11 +14,11 @@ logger = getLogger(__name__)
 
 
 def save_pickle(obj: Any, save_path: str | Path) -> None:
-    logger.info(f"Saving data to {save_path}")
+    logger.debug(f"Saving data to {save_path}")
     Path(save_path).parent.mkdir(parents=True, exist_ok=True)
     with open(save_path, "wb") as f:
         pickle.dump(obj, f)
-    logger.info("Data saved successfully.")
+    logger.debug("Data saved successfully.")
 
 
 def read_pickle(path: str | Path) -> Any:
@@ -33,18 +33,18 @@ def delete_path(path: str | Path) -> None:
         return
     if path.is_file():
         path.unlink()
-        logger.info(f"Deleted file: {path}")
+        logger.debug(f"Deleted file: {path}")
     elif path.is_dir():
         shutil.rmtree(path)
-        logger.info(f"Deleted directory: {path}")
+        logger.debug(f"Deleted directory: {path}")
 
 
 def save_json(d: dict, save_path: str | Path) -> None:
-    logger.info(f"Saving data to {save_path}")
+    logger.debug(f"Saving data to {save_path}")
     Path(save_path).parent.mkdir(parents=True, exist_ok=True)
     with open(save_path, "w") as f:
         json.dump(d, f)
-    logger.info("Data saved successfully.")
+    logger.debug("Data saved successfully.")
 
 
 def read_json(path: str | Path) -> Any:

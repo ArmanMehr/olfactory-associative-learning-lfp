@@ -74,9 +74,7 @@ class Figure4Config(BaseModel):
     fph_lim: tuple[float, float] = (3, 14)
     famp_lim: tuple[float, float] = (30, 90)
 
-    chans_intime: list[ChannelPair] = Field(
-        default_factory=lambda: [(1, 1), (0, 1), (2, 1)]
-    )
+    chans_intime: list[ChannelPair] = [(1, 1), (0, 1), (2, 1)]
     fph_intime: tuple[float, float] = (3, 5)
     famp_intime: tuple[float, float] = (40, 65)
     tlim_intime: TimeWindow = (-0.2, 1.5)
@@ -647,7 +645,6 @@ def plot_pac_corr(fig: Figure, gs: GridSpec, config: Figure4Config):
         config=config, include_moving_average=True, include_time_lim=False
     )
     pac = pac.apply_operation(LimitDataTime(time_limits=config.peak_tlim, axis=-1))
-    logger.info(np.any(pac.data) < 0)
     peaks = _find_pac_peaks(pac, config)
     trials = np.arange(peaks.shape[0]) + 1
 
