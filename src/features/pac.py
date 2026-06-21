@@ -1,6 +1,8 @@
 import shutil
+from datetime import timedelta
 from logging import getLogger
 from pathlib import Path
+from time import perf_counter
 from typing import Generator, Literal, cast
 
 import numpy as np
@@ -290,6 +292,8 @@ def process_pac(
     PacModel
         Results aggregated across all chunks.
     """
+    ts = perf_counter()
+
     n_chunks = max(1, n_chunks)
     data_phase = prp_data.data[:, chan_phase]
     data_amp = prp_data.data[:, chan_amp]
@@ -316,7 +320,7 @@ def process_pac(
     results: list[PacModel] = []
     for i, (ph, am, tags) in enumerate(zip(phase_chunks, amp_chunks, tag_chunks_gen)):
         logger.info(
-            f"Calculating PAC in Rat-{prp_data.metadata.ratnum} for chunk {i + 1}/{n_chunks}."
+            f"Calculating PAC in `{config.mode}` mode for Rat-{prp_data.metadata.ratnum} for chunk {i + 1}/{n_chunks}."
         )
         chunk = compute_pac(ph, am, prp_data.time, prp_data.metadata.srate, config)
         chunk.tags = tags
@@ -336,7 +340,10 @@ def process_pac(
     aggregated.prp_config = prp_data.prp_config
     if save_dir:
         save_json(config.model_dump(), save_dir.parent / get_configs().CONFIG_FILENAME)
-    logger.info("Done PAC calculation.")
+
+    te = perf_counter()
+    runtime = timedelta(seconds=te - ts)
+    logger.info("Done PAC calculation! Execution time: %s", runtime)
     return aggregated
 
 
