@@ -1,3 +1,4 @@
+from logging import getLogger
 from typing import Literal
 
 import numpy as np
@@ -32,6 +33,8 @@ from plotters import (
 from utils.plot_utils import plot_shady, save_figure
 from utils.slice_utils import calc_mean_sem
 
+logger = getLogger(__name__)
+
 
 class Figure2Config(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
@@ -39,26 +42,35 @@ class Figure2Config(BaseModel):
     base_path: str = get_configs().SPC_DATA_BASE_PATH
     route: str = "."
     channel: int = 1
-    baseline_norm: bool = False
+
+    baseline_norm_spec: bool = True
+    baseline_norm_intime: bool = True
+    baseline_norm_trtime: bool = False
+
     remove_badepochs: bool = True
     flim_tf: tuple[float, float] = (2.5, 12.5)
     tlim_intime: tuple[float, float] = (-0.06, 6)
     tlim_tf: tuple[float, float] = (-0.06, 6)
-    twin_comp: tuple[float, float] = (3, 4.5)
+    twin_comp: tuple[float, float] = (0.5, 4.5)
     freq_comp: tuple[float, float] = (6, 11)
     twin_trend_op: tuple[float, float] = (0, 3)
 
-    clim_spectrogram: tuple[float | None, float | None] = (0, 0.10)
+    clim_spectrogram: tuple[float | None, float | None] = (0, 0.04)
     clim_time_trial: tuple[float | None, float | None] = (None, None)
 
-    across_twin_op: Literal["avg", "max"] = "max"
+    across_twin_op: Literal["avg", "max"] = "avg"
     ma_ord: int = 16
     ma_kernel: Literal["filt", "filtfilt"] = "filt"
     colors: tuple[list[str], list[str]] = (
         get_configs().INTIME_COMP_COLORS_1,
         get_configs().INTIME_COMP_COLORS_2,
     )
-    pow_unit: str = r"Normalized power $\mathrm{(V^2)}$"
+
+    pow_unit_norm: str = r"Normalized power $\mathrm{(V^2)}$"
+    pow_unit: str = r"Power $\mathrm{(V^2)}$"
+    freq_unit: str = "Frequency (Hz)"
+    time_unit: str = "Time (ms)"
+    trial_unit: str = "Trial number"
 
     spow_tf_axes: tuple[slice, slice] = (slice(0, 2), slice(0, 4))
     spow_tf_cbar: tuple[slice, slice] = (slice(0, 2), slice(4, 5))
@@ -80,7 +92,7 @@ def plot_spow_tf(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         channel=config.channel,
         tlim=config.tlim_tf,
         flim=config.flim_tf,
-        baseline_norm=config.baseline_norm,
+        baseline_norm=config.baseline_norm_spec,
         average_over_freqs=False,
     )
 
@@ -114,8 +126,8 @@ def plot_spow_tf(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
             time = spow_tmp.time * 1e3
             freqs = spow_tmp[0].freqs
 
-            xlabel = "Time (ms)" if row == 1 else ""
-            ylabel = "Frequency (Hz)" if col == 0 else ""
+            xlabel = config.time_unit if row == 1 else ""
+            ylabel = config.freq_unit if col == 0 else ""
 
             plotter = MeshPlotter(
                 data=[spow_tmp.data.mean(axis=0)],
@@ -135,6 +147,7 @@ def plot_spow_tf(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
     if mesh is None:
         raise ValueError("No spectrogram mesh was created.")
 
+    label = config.pow_unit_norm if config.baseline_norm_spec else config.pow_unit
     ColorbarPlotter(
         mesh=mesh,
         fig=fig,
@@ -143,7 +156,7 @@ def plot_spow_tf(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         shrink=0.75,
         pad=0.02,
         ticks_pos="right",
-        label=config.pow_unit,
+        label=label,
         label_loc="center",
     ).plot()
 
@@ -155,7 +168,7 @@ def plot_spow_intime(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         channel=config.channel,
         tlim=config.tlim_intime,
         flim=config.freq_comp,
-        baseline_norm=config.baseline_norm,
+        baseline_norm=config.baseline_norm_intime,
         average_over_freqs=True,
     )
     if config.remove_badepochs:
@@ -181,8 +194,12 @@ def plot_spow_intime(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
             comparison_data.append(spow_tmp.data)
             plot_labels.append(trial_labels.appetite_labels[idx])
 
-        xlabel = "Time (ms)"
-        ylabel = config.pow_unit if col == 0 else ""
+        xlabel = config.time_unit
+
+        pow_label = (
+            config.pow_unit_norm if config.baseline_norm_intime else config.pow_unit
+        )
+        ylabel = pow_label if col == 0 else ""
 
         title = trial_labels.half_labels[col]
         plotter = ComparisonIntimePlotter(
@@ -205,7 +222,7 @@ def plot_spow_bars(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         channel=config.channel,
         tlim=config.tlim_intime,
         flim=config.freq_comp,
-        baseline_norm=config.baseline_norm,
+        baseline_norm=config.baseline_norm_intime,
         average_over_freqs=True,
     )
     spow = spow.apply_operation(LimitDataTime(time_limits=config.twin_comp, axis=-1))
@@ -241,7 +258,10 @@ def plot_spow_bars(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
             pop_data_comp=analysis_data[1], paired=True
         ).run(analysis_data[0])
 
-        ylabel = config.pow_unit if col == 0 else ""
+        pow_label = (
+            config.pow_unit_norm if config.baseline_norm_intime else config.pow_unit
+        )
+        ylabel = pow_label if col == 0 else ""
 
         comparison_data = [cdat.data for cdat in analysis_data]
         plotter = SingleBarPlotter(
@@ -258,6 +278,11 @@ def plot_spow_bars(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
             pvalue = float(analysis_result.pvalues[0])
         else:
             pvalue = float(analysis_result.pvalues)
+
+        logger.info(
+            f"{trial_labels.appetite_labels[0]} vs {trial_labels.appetite_labels[1]} "
+            f"p-value in {trial_labels.half_labels[col]}: {pvalue}"
+        )
         plotter.add_pvalues(pairwise_pvals=[(0, 1, pvalue)])
 
 
@@ -268,7 +293,7 @@ def plot_spow_time_trial(fig: Figure, gs: GridSpec, config: Figure2Config) -> No
         channel=config.channel,
         tlim=config.tlim_intime,
         flim=config.freq_comp,
-        baseline_norm=config.baseline_norm,
+        baseline_norm=config.baseline_norm_trtime,
         average_over_freqs=True,
     )
 
@@ -285,10 +310,11 @@ def plot_spow_time_trial(fig: Figure, gs: GridSpec, config: Figure2Config) -> No
 
     twin = [tc * 1e3 for tc in config.twin_trend_op]
     time = spow.time * 1e3
-    trials = np.arange(1, spow_data.shape[0] + 1)
+    additive_trnum = config.ma_ord if config.ma_kernel == "filt" else config.ma_ord // 2
+    trials = np.arange(0, spow_data.shape[0]) + additive_trnum
 
-    xlabel = "Time (ms)"
-    ylabel = "Trial number"
+    xlabel = config.time_unit
+    ylabel = config.trial_unit
 
     plotter = MeshPlotter(
         data=[spow_data],
@@ -315,7 +341,7 @@ def plot_spow_trend(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         channel=config.channel,
         tlim=config.tlim_intime,
         flim=config.freq_comp,
-        baseline_norm=config.baseline_norm,
+        baseline_norm=config.baseline_norm_trtime,
         average_over_freqs=True,
     )
     spow = spow.apply_operations_pipeline(
@@ -339,9 +365,10 @@ def plot_spow_trend(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
     ax = fig.add_subplot(gs[axes[0], axes[1]])
 
     ylabel = config.pow_unit
-    xlabel = "Trial number"
+    xlabel = config.trial_unit
 
-    trials = np.arange(1, spow_data.shape[1] + 1)
+    additive_trnum = config.ma_ord if config.ma_kernel == "filt" else config.ma_ord // 2
+    trials = np.arange(0, spow_data.shape[1]) + additive_trnum
     mean, sem = calc_mean_sem(spow_data, axis=0)
     plot_shady(trials, mean, sem, color=config.colors[0][0], ax=ax)
     ax.set_xlabel(xlabel, fontsize=10)
