@@ -33,7 +33,7 @@ class Configs(BaseSettings):
 
     # Preprocessing
     CHANNELS_NAME: Sequence[str] = ["HC", "LP-HC", "dSTR", "mPFC"]
-    RATNUMS_TO_FIX_CHANNELS: Sequence[int] = (4, 5, 7)
+    RATNUMS_TO_FIX_CHANNELS: Sequence[int] = (4, 6, 7)
     BLOCK_INIT_TAG: int = 255
     ITI_TAG: int = 10
     RATS_DIR_PREFIX: str = "rat_"

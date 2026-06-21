@@ -26,7 +26,7 @@ def fix_channels(raw_data: RawData) -> RawData:
     Hard-coded preprocessing step for correcting channel assignments.
 
     Channel 2 was expected to correspond to the Lateral Posterior
-    Thalamus. However, in rats 4, 5, and 7, we found that this channel
+    Thalamus. However, in rats 4, 6, and 7, we found that this channel
     was instead located in the Hippocampus. For those rats, channel 1
     is replaced with channel 2.
 
