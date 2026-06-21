@@ -41,7 +41,8 @@ class Figure2Config(BaseModel):
 
     base_path: str = get_configs().SPC_DATA_BASE_PATH
     route: str = "."
-    channel: int = 1
+    main_channel: int = 1
+    trend_only_channel: int = 2
 
     baseline_norm_spec: bool = True
     baseline_norm_intime: bool = True
@@ -66,6 +67,7 @@ class Figure2Config(BaseModel):
         get_configs().INTIME_COMP_COLORS_2,
     )
 
+    pow_bandname: str = "Theta"
     pow_unit_norm: str = r"Normalized power $\mathrm{(V^2)}$"
     pow_unit: str = r"Power $\mathrm{(V^2)}$"
     freq_unit: str = "Frequency (Hz)"
@@ -76,11 +78,13 @@ class Figure2Config(BaseModel):
     spow_tf_cbar: tuple[slice, slice] = (slice(0, 2), slice(4, 5))
     spow_intime_axes: tuple[slice, slice] = (slice(2, 3), slice(0, 4))
     spow_bar_axes: tuple[slice, slice] = (slice(3, 4), slice(0, 4))
-    spow_timetrial_axes: tuple[slice, slice] = (slice(0, 3), slice(4, 6))
-    spow_trialstrend_axes: tuple[slice, slice] = (slice(3, 4), slice(4, 6))
+    spow_timetrial_axes1: tuple[slice, slice] = (slice(0, 3), slice(4, 6))
+    spow_timetrial_axes2: tuple[slice, slice] = (slice(0, 3), slice(6, 8))
+    spow_trialstrend_axes1: tuple[slice, slice] = (slice(3, 4), slice(4, 6))
+    spow_trialstrend_axes2: tuple[slice, slice] = (slice(3, 4), slice(6, 8))
 
-    grid_dimensions: tuple[int, int] = (4, 6)
-    fig_grid_coeff: tuple[float, float] = (2.25, 2.25)
+    grid_dimensions: tuple[int, int] = (4, 8)
+    fig_grid_coeff: tuple[float, float] = (2.25, 2)
     figure_name: str = "figure_2"
     dpi: int = 300
 
@@ -89,7 +93,7 @@ def plot_spow_tf(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
     spow = get_tf_spectrogram(base_path=config.base_path, route=config.route)
     spow = preprocess_spectrogeam(
         spow,
-        channel=config.channel,
+        channel=config.main_channel,
         tlim=config.tlim_tf,
         flim=config.flim_tf,
         baseline_norm=config.baseline_norm_spec,
@@ -165,7 +169,7 @@ def plot_spow_intime(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
     spow = get_tf_spectrogram(base_path=config.base_path, route=config.route)
     spow = preprocess_spectrogeam(
         spow,
-        channel=config.channel,
+        channel=config.main_channel,
         tlim=config.tlim_intime,
         flim=config.freq_comp,
         baseline_norm=config.baseline_norm_intime,
@@ -181,8 +185,10 @@ def plot_spow_intime(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
     time_vec = spow.time * 1e3
 
     trial_labels = TrialLabels()
+    ax_list = []
     for col in range(2):
         ax = fig.add_subplot(gs_inner[:, col])
+        ax_list.append(ax)
 
         comparison_data = []
         plot_labels = []
@@ -214,12 +220,19 @@ def plot_spow_intime(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         ax.set_title(title)
         plotter.plot(ax)
 
+    ylim = (
+        min(ax.get_ylim()[0] for ax in ax_list),
+        max(ax.get_ylim()[1] for ax in ax_list),
+    )
+    for ax in ax_list:
+        ax.set_ylim(ylim)
+
 
 def plot_spow_bars(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
     spow = get_tf_spectrogram(base_path=config.base_path, route=config.route)
     spow = preprocess_spectrogeam(
         spow,
-        channel=config.channel,
+        channel=config.main_channel,
         tlim=config.tlim_intime,
         flim=config.freq_comp,
         baseline_norm=config.baseline_norm_intime,
@@ -241,8 +254,10 @@ def plot_spow_bars(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
     gs_inner = gs[axes[0], axes[1]].subgridspec(1, 2)
 
     trial_labels = TrialLabels()
+    ax_list = []
     for col in range(2):
         ax = fig.add_subplot(gs_inner[:, col])
+        ax_list.append(ax)
 
         plot_labels: list[str] = []
         analysis_data: list[PopulationData] = []
@@ -285,12 +300,25 @@ def plot_spow_bars(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         )
         plotter.add_pvalues(pairwise_pvals=[(0, 1, pvalue)])
 
+    ylim = (
+        min(ax.get_ylim()[0] for ax in ax_list),
+        max(ax.get_ylim()[1] for ax in ax_list),
+    )
+    for ax in ax_list:
+        ax.set_ylim(ylim)
 
-def plot_spow_time_trial(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
+
+def plot_spow_time_trial_single_chan(
+    chan: int,
+    fig: Figure,
+    gs: GridSpec,
+    axes: tuple[slice, slice],
+    config: Figure2Config,
+) -> None:
     spow = get_tf_spectrogram(base_path=config.base_path, route=config.route)
     spow = preprocess_spectrogeam(
         spow,
-        channel=config.channel,
+        channel=chan,
         tlim=config.tlim_intime,
         flim=config.freq_comp,
         baseline_norm=config.baseline_norm_trtime,
@@ -305,7 +333,6 @@ def plot_spow_time_trial(fig: Figure, gs: GridSpec, config: Figure2Config) -> No
         )
     spow_data = spow.data.mean(axis=0)
 
-    axes = config.spow_timetrial_axes
     ax = fig.add_subplot(gs[axes[0], axes[1]])
 
     twin = [tc * 1e3 for tc in config.twin_trend_op]
@@ -316,6 +343,18 @@ def plot_spow_time_trial(fig: Figure, gs: GridSpec, config: Figure2Config) -> No
     xlabel = config.time_unit
     ylabel = config.trial_unit
 
+    cbar_label = (
+        config.pow_unit_norm if config.baseline_norm_trtime else config.pow_unit
+    )
+
+    mathrm_idx = cbar_label.find("mathrm")
+    if mathrm_idx > 0:
+        mathrm_idx -= 3
+
+    title = (
+        f"{config.pow_bandname} {cbar_label[:mathrm_idx].lower()}"
+        f" in {spow.pop_data[0].metadata.channels[chan]}"
+    )
     plotter = MeshPlotter(
         data=[spow_data],
         xvec=time,
@@ -325,6 +364,8 @@ def plot_spow_time_trial(fig: Figure, gs: GridSpec, config: Figure2Config) -> No
         colorbar=True,
         cbar_location="top",
         cbar_shrink=0.75,
+        cbar_label=cbar_label,
+        title=title,
     )
     ax.set_xlabel(xlabel, fontsize=10)
     ax.set_ylabel(ylabel, fontsize=10)
@@ -334,11 +375,30 @@ def plot_spow_time_trial(fig: Figure, gs: GridSpec, config: Figure2Config) -> No
         ax.axvline(tw, linestyle="--", lw=4, color="w")
 
 
-def plot_spow_trend(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
+def plot_spow_time_trial(
+    fig: Figure,
+    gs: GridSpec,
+    config: Figure2Config,
+):
+    channels = (config.main_channel, config.trend_only_channel)
+    axes_list = (config.spow_timetrial_axes1, config.spow_timetrial_axes2)
+    for chan, axes in zip(channels, axes_list):
+        plot_spow_time_trial_single_chan(
+            chan=chan, fig=fig, gs=gs, axes=axes, config=config
+        )
+
+
+def plot_spow_trend_single_chan(
+    chan: int,
+    fig: Figure,
+    gs: GridSpec,
+    axes: tuple[slice, slice],
+    config: Figure2Config,
+) -> None:
     spow = get_tf_spectrogram(base_path=config.base_path, route=config.route)
     spow = preprocess_spectrogeam(
         spow,
-        channel=config.channel,
+        channel=chan,
         tlim=config.tlim_intime,
         flim=config.freq_comp,
         baseline_norm=config.baseline_norm_trtime,
@@ -361,7 +421,6 @@ def plot_spow_trend(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         raise ValueError("Unknown operation across twin.")
     spow_data = spow.data
 
-    axes = config.spow_trialstrend_axes
     ax = fig.add_subplot(gs[axes[0], axes[1]])
 
     ylabel = config.pow_unit
@@ -373,6 +432,17 @@ def plot_spow_trend(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
     plot_shady(trials, mean, sem, color=config.colors[0][0], ax=ax)
     ax.set_xlabel(xlabel, fontsize=10)
     ax.set_ylabel(ylabel, fontsize=10)
+
+
+def plot_spow_trend(
+    fig: Figure,
+    gs: GridSpec,
+    config: Figure2Config,
+):
+    channels = (config.main_channel, config.trend_only_channel)
+    axes_list = (config.spow_trialstrend_axes1, config.spow_trialstrend_axes2)
+    for chan, axes in zip(channels, axes_list):
+        plot_spow_trend_single_chan(chan=chan, fig=fig, gs=gs, axes=axes, config=config)
 
 
 def generate_figure_2(
