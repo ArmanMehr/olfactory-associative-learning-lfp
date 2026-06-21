@@ -4,7 +4,7 @@ from typing import Literal
 import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.gridspec import GridSpec
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from analysis import SimpleAnalysis
 from base import PopulationData, PopulationDynamicData
@@ -50,10 +50,10 @@ class Figure5Config(BaseModel):
 
     fph_intime: tuple[float, float] = (3, 5)
     famp_intime: tuple[float, float] = (40, 65)
-    tlim_intime: TimeWindow = (-0.2, 6)
-    tlim_intime_repr: TimeWindow = (-0.2, 1.5)
+    tlim_intime: TimeWindow = (-0.25, 6)
+    tlim_intime_repr: TimeWindow = (-0.25, 1.5)
     twin_comp: tuple[TimeWindow, TimeWindow] = (
-        (1.0, 6.0),
+        (0.5, 6.0),
         (0.1, 0.6),
     )
     across_twin_op: tuple[Literal["avg", "max"], Literal["avg", "max"]] = ("avg", "max")
@@ -81,7 +81,15 @@ class Figure5Config(BaseModel):
     figure_name: str = "figure_5"
     dpi: int = 300
 
-    use_full_pac: bool = False
+    use_full_pac: bool = True
+    use_matlab_pac: bool = False
+
+    # TEMP
+    @model_validator(mode="after")
+    def _normalize_base_path_basedon_matlabpac(self):
+        if self.use_matlab_pac:
+            self.base_path = "data/temp"
+        return self
 
 
 def _intime_preprocessing_pipeline(

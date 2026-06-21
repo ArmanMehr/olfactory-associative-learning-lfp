@@ -6,7 +6,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.gridspec import GridSpec
 from matplotlib.ticker import ScalarFormatter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from scipy.signal import find_peaks
 
 from analysis import (
@@ -66,7 +66,7 @@ class Figure4Config(BaseModel):
     ch_phase: int = 1
     ch_amp: int = 1
     baseline_norm: bool = True
-    remove_badepochs: bool = True
+    remove_badepochs: bool = False
 
     twin_como: list[TimeWindow] = Field(
         default=[(-0.5, 0), (0, 0.5), (0.5, 1.0), (1.0, 1.5)]
@@ -77,7 +77,7 @@ class Figure4Config(BaseModel):
     chans_intime: list[ChannelPair] = [(1, 1), (0, 1), (2, 1)]
     fph_intime: tuple[float, float] = (3, 5)
     famp_intime: tuple[float, float] = (40, 65)
-    tlim_intime: TimeWindow = (-0.2, 1.5)
+    tlim_intime: TimeWindow = (-0.25, 1.5)
     clim_pac_trtime: tuple[float | None, float | None] = (0.0005, 0.005)
     twin_comp: tuple[TimeWindow, TimeWindow] = (
         (0.75, 1.25),
@@ -96,7 +96,7 @@ class Figure4Config(BaseModel):
 
     peak_window_range: tuple[int, int] = (1, 4)
     peak_prominence: float = 0
-    peak_tlim: TimeWindow = (0, 1.75)
+    peak_tlim: TimeWindow = (-0.25, 1.5)
 
     scatter_marker: str = "o"
     scatter_color: str = "k"
@@ -129,8 +129,16 @@ class Figure4Config(BaseModel):
     dpi: int = 300
 
     # TEMP
-    use_full_pac: bool = False
+    use_full_pac: bool = True
+    use_matlab_pac: bool = True
     tlim_baseline: TimeWindow = (-0.25, 0)
+
+    # TEMP
+    @model_validator(mode="after")
+    def _normalize_base_path_basedon_matlabpac(self):
+        if self.use_matlab_pac:
+            self.base_path = "data/temp"
+        return self
 
 
 def _config_chans(config: Figure4Config) -> ChannelPair:
@@ -181,11 +189,12 @@ def _intime_preprocessing_pipeline(
     config: Figure4Config,
     include_moving_average: bool = False,
     include_time_lim: bool = True,
+    include_baseline_norm: bool = True,
 ) -> list[DataOperation]:
     pipe: list[DataOperation] = []
     if include_time_lim:
         pipe.append(LimitDataTime(time_limits=config.tlim_intime, axis=-1))
-    if config.baseline_norm:
+    if include_baseline_norm and config.baseline_norm:
         pipe.append(BaselineNormalize(axis=-1))
     if include_moving_average and config.ma_ord > 1:
         pipe.append(
@@ -339,6 +348,7 @@ def _get_pac_trtime(
     config: Figure4Config,
     include_moving_average: bool = True,
     include_time_lim: bool = True,
+    include_baseline_norm: bool = True,
 ) -> PopulationDynamicData[PacModel]:
     if config.use_full_pac:
         pac = get_pac_full_by_chans_freqs_intime(
@@ -357,6 +367,7 @@ def _get_pac_trtime(
             config,
             include_moving_average=include_moving_average,
             include_time_lim=include_time_lim,
+            include_baseline_norm=include_baseline_norm,
         )
     )
 
@@ -681,9 +692,19 @@ def plot_pac_corr(fig: Figure, gs: GridSpec, config: Figure4Config):
 
 def plot_pac_half_shift(fig: Figure, gs: GridSpec, config: Figure4Config):
     pac = _get_pac_trtime(
-        config=config, include_moving_average=False, include_time_lim=False
+        config=config,
+        include_moving_average=False,
+        include_time_lim=False,
+        include_baseline_norm=True,
     )
     pac = pac.apply_operation(LimitDataTime(time_limits=config.peak_tlim, axis=-1))
+
+    if config.baseline_norm:
+        pac = pac.apply_operation(BaselineNormalize(axis=-1))
+
+    # pac = pac.apply_operation(
+    #     LimitDataTime(time_limits=(0, np.max(config.peak_tlim)), axis=-1)
+    # )
 
     trlab = TrialLabels()
     peaks = []
