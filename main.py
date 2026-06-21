@@ -18,7 +18,11 @@ from figures.figure_5 import Figure5Config, generate_figure_5
 from figures.sup_figure_2 import SupFigure2Config, generate_sup_fig_2
 from figures.sup_figure_3 import DEFAULT_SUPFIG3_CONFIG, generate_sup_fig_3
 from operations import LimitDataTime
-from preprocess import PreprocessConfig, PreprocessedData, preprocess_all_data
+from preprocess import (
+    PreprocessConfig,
+    PreprocessedData,
+    preprocess_all_data,
+)
 from repository import DataRepository, PacRepository
 from setup_logging import setup_logging
 from utils.file_utils import differentiate_config
@@ -138,8 +142,8 @@ def run_pac_full_allchans(
     selected_chans: Optional[list[tuple[int, int]]] = None,
     ignore_chans: Optional[list[tuple[int, int]]] = None,
 ):
-    for ch1 in range(2):
-        for ch2 in range(2):
+    for ch1 in range(3):
+        for ch2 in range(3):
             chans = (ch1, ch2)
             if ignore_chans and chans in ignore_chans:
                 continue
@@ -181,7 +185,6 @@ if __name__ == "__main__":
     pac_como_chans = (1, 1)
     pac_como_twins = [(-0.5, 0), (0, 0.5), (0.5, 1.0), (1.0, 1.5)]
 
-    pac_full_chans = (1, 1)
     pac_full_ignore_chans = [(0, 2), (1, 2), (2, 2)]
 
     td_analysis_chans = (1, 1)
