@@ -286,7 +286,8 @@ def plot_pac_como_barplot_single(
     if labels is not None:
         logger.info(
             f"One-sample (vs zero) PAC differential (S+ minus S-) como bars: "
-            f"{labels[0]} p={pvalues[0]}, {labels[1]} p={pvalues[1]}"
+            f"{labels[0]} p={np.min([1, pvalues[0] * correction_coef])}, "
+            f"{labels[1]} p={np.min([1, pvalues[1] * correction_coef])}"
         )
     plotter.add_pvalues(pvals_vs_zero=pvalues, line_y_offset=0.001)
 
