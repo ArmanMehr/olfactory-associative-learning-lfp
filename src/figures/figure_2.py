@@ -214,6 +214,8 @@ def plot_spow_intime(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
             labels=plot_labels,
             time_window=twin_comp,
             colors=config.colors[col],
+            legend=True,
+            legend_fontsize=7,
         )
         ax.set_xlabel(xlabel, fontsize=10)
         ax.set_ylabel(ylabel, fontsize=10)

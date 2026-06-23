@@ -158,15 +158,22 @@ def run_pac_full_allchans(
 
 
 def run_td_analysis(
+    pac_base_path: Optional[str],
     route: str,
     chans: tuple[int, int],
     corr_analysis: CorrelationAnalysis,
     params_bounds: TemporalDifferenceParamsBound,
     tlim: Optional[tuple[float, float]] = None,
     baseline_norm: bool = False,
+    use_full_pac: bool = True,
+    fph_lim: Optional[tuple[float, float]] = None,
+    famp_lim: Optional[tuple[float, float]] = None,
 ) -> TemporalDifferenceAnalysisResult:
-    pac_repo = PacRepository(base_path=default_configs.PAC_DATA_BASE_PATH)
-    route_new = str(Path(route) / "intime" / default_configs.PAC_CHANS_ROUTE(chans))
+    pac_base_path = pac_base_path or default_configs.PAC_DATA_BASE_PATH
+    pac_repo = PacRepository(base_path=pac_base_path)
+
+    mode_route = "full" if use_full_pac else "intime"
+    route_new = str(Path(route) / mode_route / default_configs.PAC_CHANS_ROUTE(chans))
     pac_pop = pac_repo.get_all_data(route=route_new)
     result = run_td_analysis_for_population(
         pac_pop=pac_pop,
@@ -174,12 +181,16 @@ def run_td_analysis(
         params_bounds=params_bounds,
         tlim=tlim,
         baseline_norm=baseline_norm,
+        use_full_pac=use_full_pac,
+        fph_lim=fph_lim,
+        famp_lim=famp_lim,
     )
     return result
 
 
 if __name__ == "__main__":
     route = "."
+
     pac_intime_ignore_chans = [(0, 2), (1, 2), (2, 2)]
     pac_como_chans = (1, 1)
     pac_como_twins = [(-0.5, 0), (0, 0.5), (0.5, 1.0), (1.0, 1.5)]
@@ -190,6 +201,8 @@ if __name__ == "__main__":
     td_analysis_tlim = (-0.2, 1.5)
 
     td_analysis_baseline_norm = True
+    td_analysis_use_full_pac = True
+    td_analysis_pac_path = "data/temp"
 
     # Preprocessing all raw data
     prp_config = PreprocessConfig(fix_channels=True)
@@ -251,6 +264,7 @@ if __name__ == "__main__":
     corr_analysis = CorrelationAnalysis(skip_validation=False, skip_permutation=True)
     params_bounds = TemporalDifferenceParamsBound()
     run_td_analysis(
+        pac_base_path=td_analysis_pac_path,
         route=route,
         chans=td_analysis_chans,
         corr_analysis=corr_analysis,

@@ -18,6 +18,7 @@ from operations import (
     DataOperation,
     FilterDataByTrials,
     LimitDataTime,
+    LimitPacFreq,
     MaximumOverAxis,
 )
 from utils.file_utils import differentiate_config, read_pickle, save_json, save_pickle
@@ -565,6 +566,9 @@ def run_td_analysis_for_population(
     params_bounds: TemporalDifferenceParamsBound,
     tlim: Optional[tuple[float, float]] = None,
     baseline_norm: bool = False,
+    use_full_pac: bool = True,
+    fph_lim: Optional[tuple[float, float]] = None,
+    famp_lim: Optional[tuple[float, float]] = None,
 ) -> TemporalDifferenceAnalysisResult:
     save_path = get_configs().TD_ANALYSIS_SAVE_PATH
     config = {
@@ -576,10 +580,10 @@ def run_td_analysis_for_population(
 
     config_path = Path(save_path).parent / "config.json"
     if differentiate_config(config_path.parent, config):
-        if pac_pop[0].config.mode != "intime":
-            raise ValueError("The caluclated pac mode must be `intime`.")
-
         pipe: list[DataOperation] = []
+        if use_full_pac:
+            pipe.append(LimitPacFreq(fph=fph_lim, famp=famp_lim))
+            pipe.append(AverageOverAxis(axis=(1, 2)))
         if tlim:
             pipe.append(LimitDataTime(time_limits=tlim, axis=-1))
         if baseline_norm:

@@ -84,6 +84,7 @@ class ComparisonPlotter(DataPlotter):
     labels: list[str] = Field(default_factory=list)
     colors: Optional[list[str]] = None
     legend: bool = False
+    legend_fontsize: Optional[float] = None
 
 
 class ComparisonIntimePlotter(ComparisonPlotter, DynamicPlotter):
@@ -116,7 +117,7 @@ class ComparisonIntimePlotter(ComparisonPlotter, DynamicPlotter):
         if self.stim_onset:
             plot_stim_onset(ax=ax)
         if self.labels and self.legend:
-            ax.legend(frameon=False)
+            ax.legend(frameon=False, fontsize=self.legend_fontsize)
         if self.time_window is not None:
             t0, t1 = self.time_window[0], self.time_window[-1]
             if t0 == t1:
