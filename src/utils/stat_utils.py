@@ -51,17 +51,18 @@ def calc_1samp_pvalue(
 
 
 def get_pval_symbol(pval: float, correction_coef: int = 1) -> str:
-    if pval > 1 or pval < 0:
+    if not 0 <= pval <= 1:
         raise ValueError(f"Invalid p-value: {pval}")
-    if pval >= 0.1 / correction_coef:
-        text = r"n.s."
-    elif pval > 0.05 / correction_coef and pval < 0.1 / correction_coef:
-        text = r"†"
-    elif pval <= 0.05 / correction_coef and pval > 0.01 / correction_coef:
-        text = r"*"
-    elif pval >= 0.001 / correction_coef and pval <= 0.01 / correction_coef:
-        text = r"**"
-    else:
-        text = r"***"
 
-    return text
+    if correction_coef <= 0:
+        raise ValueError(f"correction_coef must be positive, got {correction_coef}")
+
+    if pval <= 0.001 / correction_coef:
+        return "***"
+    if pval <= 0.01 / correction_coef:
+        return "**"
+    if pval <= 0.05 / correction_coef:
+        return "*"
+    if pval < 0.1 / correction_coef:
+        return "†"
+    return "n.s."
