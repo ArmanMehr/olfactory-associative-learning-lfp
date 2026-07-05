@@ -186,13 +186,14 @@ def downsample_data(
 
 def extract_tags(raw_data: RawData) -> EpochTags:
     """Extract event times and tags from raw data."""
-    target_tags = np.unique(raw_data.tags)
+    tags = np.ravel(raw_data.tags).astype(np.int16)
+    target_tags = np.unique(tags)
     target_tags = target_tags[target_tags != 0]
 
-    event_idx = np.where(np.diff(raw_data.tags) > 0)[0] + 1
-    mask = np.isin(raw_data.tags[event_idx], target_tags)
+    event_idx = np.where(np.diff(tags) > 0)[0] + 1
+    mask = np.isin(tags[event_idx], target_tags)
 
-    etags_masked = raw_data.tags[event_idx][mask]
+    etags_masked = tags[event_idx][mask]
     etimes_masked = raw_data.time[event_idx][mask]
     trials = np.arange(1, len(etags_masked) + 1)
 
@@ -200,6 +201,7 @@ def extract_tags(raw_data: RawData) -> EpochTags:
         trials=trials,
         etags=etags_masked,
         etimes=etimes_masked,
+        btagtimes=np.zeros(len(etags_masked), dtype=np.float32),
         blocks=np.zeros(len(etags_masked)),
     )
 
@@ -209,8 +211,28 @@ def _mask_events(events: EpochTags, target_tags: Sequence[int]) -> EpochTags:
     events_new = events.model_copy(deep=True)
     events_new.etimes = events.etimes[mask]
     events_new.etags = events.etags[mask]
+    events_new.btagtimes = events.btagtimes[mask]
     events_new.trials = np.arange(1, len(events_new.etags) + 1)
     return events_new
+
+
+def _extract_btagtimes(
+    btags: Sequence[np.ndarray],
+    target_tags: Sequence[int],
+    srate: float,
+) -> np.ndarray:
+    btagtimes: list[np.ndarray] = []
+
+    for block_tags in btags:
+        block_tags = np.ravel(block_tags).astype(np.int16)
+        event_idx = np.where(np.diff(block_tags) > 0)[0] + 1
+        mask = np.isin(block_tags[event_idx], target_tags)
+        btagtimes.append((event_idx[mask] / srate).astype(np.float32))
+
+    if not btagtimes:
+        return np.array([], dtype=np.float32)
+
+    return np.concatenate(btagtimes)
 
 
 def _extract_blocks(
@@ -241,6 +263,8 @@ def create_epochs(
     events: EpochTags,
     target_tags: Sequence[int],
     time_window: tuple[float, float],
+    btags: Sequence[np.ndarray] = (),
+    btag_srate: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, EpochTags]:
     """Create epochs around specified events."""
     if events.etimes.size == 0 or len(target_tags) == 0:
@@ -249,6 +273,12 @@ def create_epochs(
 
     events_new = _extract_blocks(events, target_tags)
     events_new = _mask_events(events_new, target_tags)
+    events_new.btagtimes = _extract_btagtimes(
+        btags, target_tags, btag_srate if btag_srate is not None else srate
+    )
+
+    if len(events_new.btagtimes) != len(events_new.etags):
+        raise ValueError("btagtimes must match the number of epochs")
 
     event_samples = np.round(events_new.etimes * srate).astype(np.int32)
 
@@ -282,6 +312,7 @@ def remove_bad_epochs(
     events_new.etags = np.delete(events_new.etags, bad_epochs, axis=0)
     events_new.blocks = np.delete(events_new.blocks, bad_epochs, axis=0)
     events_new.etimes = np.delete(events_new.etimes, bad_epochs, axis=0)
+    events_new.btagtimes = np.delete(events_new.btagtimes, bad_epochs, axis=0)
 
     return epoch_data_clean, events_new
 
@@ -324,6 +355,8 @@ def preprocess(
         events,
         config.target_tags,
         config.epoch_timewin,
+        raw_data.btags,
+        raw_data.metadata.srate,
     )
 
     if config.bad_epochs:

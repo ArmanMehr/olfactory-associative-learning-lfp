@@ -19,6 +19,7 @@ class Configs(BaseSettings):
 
     # Base paths
     RAW_DATA_BASE_PATH: str = "data/raw"
+    BEH_DATA_BASE_PATH: str = "data/behavioral"
     PRP_DATA_BASE_PATH: str = "data/preprocessed"
     PAC_DATA_BASE_PATH: str = "data/pac"
     SPC_DATA_BASE_PATH: str = "data/spectrogram"
@@ -26,6 +27,9 @@ class Configs(BaseSettings):
 
     # Routes
     REMOVED_BADEPOCHS_ROUTE: str = "removed-bad-epochs"
+
+    # Behavioral data
+    BEHAVIORAL_LABELLER_PREFIX: str = "p"
 
     # Reading raw data
     INFO_FILE_NAME: str = "Info.txt"

@@ -190,6 +190,7 @@ def run_td_analysis(
 
 if __name__ == "__main__":
     route = "."
+    calc_pac = False
 
     pac_intime_ignore_chans = [(0, 2), (1, 2), (2, 2)]
     pac_como_chans = (1, 1)
@@ -215,51 +216,52 @@ if __name__ == "__main__":
     spow_config = SpectrogramConfig(twin=1, tovp=0.95, flim=(1, 15), nfft=8192)
     run_spectrogram(data_repo=data_repo, config=spow_config, route=route)
 
-    # Calculating pac-comodulograms for channel pairs
-    pac_como_config = PacConfig(
-        mode="comodulogram",
-        twin=(0, 0),
-        fph=(2, 15),
-        famp=(20, 90),
-    )
-    run_pac_comodulograms(
-        data_repo=data_repo,
-        config=pac_como_config,
-        chans=pac_como_chans,
-        twins=pac_como_twins,
-        route=route,
-    )
+    if calc_pac:
+        # Calculating pac-comodulograms for channel pairs
+        pac_como_config = PacConfig(
+            mode="comodulogram",
+            twin=(0, 0),
+            fph=(2, 15),
+            famp=(20, 90),
+        )
+        run_pac_comodulograms(
+            data_repo=data_repo,
+            config=pac_como_config,
+            chans=pac_como_chans,
+            twins=pac_como_twins,
+            route=route,
+        )
 
-    # Calculating pac-intime for channel pairs intime
-    pac_intime_config = PacConfig(
-        mode="intime",
-        twin=0.5,
-        tovp=0.9,
-        fph=(3, 5),
-        famp=(40, 65),
-    )
-    run_pac_allchans(
-        data_repo=data_repo,
-        config=pac_intime_config,
-        route=route,
-        ignore_chans=pac_intime_ignore_chans,
-    )
+        # Calculating pac-intime for channel pairs intime
+        pac_intime_config = PacConfig(
+            mode="intime",
+            twin=0.5,
+            tovp=0.9,
+            fph=(3, 5),
+            famp=(40, 65),
+        )
+        run_pac_allchans(
+            data_repo=data_repo,
+            config=pac_intime_config,
+            route=route,
+            ignore_chans=pac_intime_ignore_chans,
+        )
 
-    # TEMP: FullPAC
-    pac_full_config = PacConfig(
-        mode="full",
-        fph=(2, 15),
-        famp=(20, 90),
-        twin=0.5,
-        tovp=0.9,
-    )
-    run_pac_full_allchans(
-        data_repo=data_repo,
-        route=route,
-        config=pac_full_config,
-        ignore_chans=pac_full_ignore_chans,
-        tlim=(-1.5, 8),
-    )
+        # TEMP: FullPAC
+        pac_full_config = PacConfig(
+            mode="full",
+            fph=(2, 15),
+            famp=(20, 90),
+            twin=0.5,
+            tovp=0.9,
+        )
+        run_pac_full_allchans(
+            data_repo=data_repo,
+            route=route,
+            config=pac_full_config,
+            ignore_chans=pac_full_ignore_chans,
+            tlim=(-1.5, 8),
+        )
 
     corr_analysis = CorrelationAnalysis(skip_validation=False, skip_permutation=True)
     params_bounds = TemporalDifferenceParamsBound()

@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Sequence
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from base import SubjectMetadata
 from configs import get_configs
@@ -18,6 +18,7 @@ class RawData(BaseModel):
 
     data: np.ndarray
     tags: np.ndarray
+    btags: list[np.ndarray] = Field(default_factory=list)
     time: np.ndarray
     metadata: SubjectMetadata
 
@@ -115,7 +116,8 @@ def read_neural_data(
 
     raw_data = RawData(
         data=channel_data_array.T,
-        tags=np.squeeze(digital_byte_array),
+        tags=digital_byte_array,
+        btags=[digital_byte_array],
         time=time,
         metadata=metadata,
     )
@@ -195,7 +197,11 @@ def read_blocks_data(
     )
 
     combined_raw_data = RawData(
-        data=concatenated_data, tags=concatenated_tags, time=time, metadata=metadata
+        data=concatenated_data,
+        tags=concatenated_tags,
+        btags=tags_blocks,
+        time=time,
+        metadata=metadata,
     )
 
     if save_path:

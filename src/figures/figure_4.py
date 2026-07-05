@@ -84,7 +84,7 @@ class Figure4Config(BaseModel):
 
     # TEMP
     use_full_pac: bool = True
-    use_matlab_pac: bool = False
+    use_matlab_pac: bool = True
 
     # TEMP
     @model_validator(mode="after")

@@ -254,11 +254,18 @@ def _tags_split_generator(tags: EpochTags, n_chunks: int) -> Generator[EpochTags
     block_chunks = np.array_split(tags.blocks, n_chunks)
     etag_chunks = np.array_split(tags.etags, n_chunks)
     etime_chunks = np.array_split(tags.etimes, n_chunks)
-    for trials_c, block_c, etag_c, etime_c in zip(
-        trials_chunks, block_chunks, etag_chunks, etime_chunks
+    btagtime_chunks = np.array_split(tags.btagtimes, n_chunks)
+    for trials_c, block_c, etag_c, etime_c, btagtime_c in zip(
+        trials_chunks, block_chunks, etag_chunks, etime_chunks, btagtime_chunks
     ):
         yield EpochTags.model_validate(
-            dict(trials=trials_c, blocks=block_c, etags=etag_c, etimes=etime_c)
+            dict(
+                trials=trials_c,
+                blocks=block_c,
+                etags=etag_c,
+                etimes=etime_c,
+                btagtimes=btagtime_c,
+            )
         )
 
 

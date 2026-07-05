@@ -349,6 +349,9 @@ class RemoveBadEpochs(DataOperation[T]):
         data_model_new.tags.etimes = np.delete(
             data_model_new.tags.etimes, bad_epochs, axis=0
         )
+        data_model_new.tags.btagtimes = np.delete(
+            data_model_new.tags.btagtimes, bad_epochs, axis=0
+        )
         return data_model_new
 
 
@@ -402,7 +405,7 @@ def remove_bad_epochs_in_population(
         bad_epochs_main_path, bad_epochs_dir_prefix
     )
     pop_data_new = []
-    for i, subject_data in enumerate(pop_data.pop_data):
+    for subject_data in pop_data.pop_data:
         if not hasattr(subject_data, "metadata"):
             raise ValueError("Subject data doesn't have metadata attribute.")
 

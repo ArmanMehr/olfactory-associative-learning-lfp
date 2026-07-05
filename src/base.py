@@ -16,20 +16,33 @@ class EpochTags(BaseModel):
     trials: np.ndarray = Field(default_factory=lambda: np.array([], dtype=np.uint16))
     etags: np.ndarray = Field(default_factory=lambda: np.array([], dtype=np.uint16))
     etimes: np.ndarray = Field(default_factory=lambda: np.array([], dtype=np.float32))
+    btagtimes: np.ndarray = Field(
+        default_factory=lambda: np.array([], dtype=np.float32)
+    )
     blocks: np.ndarray = Field(default_factory=lambda: np.array([], dtype=np.uint16))
 
     @model_validator(mode="after")
     def validate_tags(self) -> Self:
+        if self.btagtimes.size == 0 and self.etimes.size > 0:
+            self.btagtimes = np.full(
+                len(self.etimes), np.nan, dtype=self.etimes.dtype
+            )
         if self.trials.ndim != 1:
             raise ValueError("trials must be a 1D vector")
         if self.etags.ndim != 1:
             raise ValueError("etags must be a 1D vector")
         if self.etimes.ndim != 1:
             raise ValueError("etimes must be a 1D vector")
+        if self.btagtimes.ndim != 1:
+            raise ValueError("btagtimes must be a 1D vector")
         if self.blocks.ndim != 1:
             raise ValueError("blocks must be a 1D vector")
         if not (
-            len(self.trials) == len(self.etags) == len(self.etimes) == len(self.blocks)
+            len(self.trials)
+            == len(self.etags)
+            == len(self.etimes)
+            == len(self.btagtimes)
+            == len(self.blocks)
         ):
             raise ValueError("Length mismatch")
         return self

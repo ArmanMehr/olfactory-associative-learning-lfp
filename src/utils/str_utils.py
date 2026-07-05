@@ -27,3 +27,13 @@ def find_num_after_str(string: str, mystring: str):
     digits = re.findall(rf"{mystring}(\d*)", string)
     digits = list(filter(None, digits))[-1]
     return int(digits)
+
+
+def extract_numbers(input_str: str):
+    """Extract all digit sequences from a string and return them as a list of strings."""
+    return re.findall(r"\d+", input_str)
+
+
+def contains_numbers(input_str: str) -> bool:
+    """Check if the input string contains any numeric characters."""
+    return any(char.isdigit() for char in input_str)
