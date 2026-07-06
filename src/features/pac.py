@@ -276,7 +276,7 @@ def process_pac(
     config: PacConfig,
     save_path: Path | str | None = get_configs().PAC_DATA_BASE_PATH,
     n_chunks: int = 1,
-    prefix: str = get_configs().RATS_DIR_PREFIX,
+    prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
 ) -> PacModel:
     """
     Run PAC analysis on preprocessed data, optionally splitting into chunks.

@@ -380,7 +380,7 @@ def preprocess(
 
 def get_bad_epochs(
     bad_epochs_main_path: str | Path | None = None,
-    bad_epochs_dir_prefix: str = get_configs().RATS_DIR_PREFIX,
+    bad_epochs_dir_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
 ) -> dict[int, list[int]]:
     bad_epochs_main_path = (
         Path(bad_epochs_main_path) if bad_epochs_main_path is not None else None
@@ -423,8 +423,8 @@ def preprocess_all_data(
     config: PreprocessConfig,
     destination_path: str | Path = get_configs().PRP_DATA_BASE_PATH,
     bad_epochs_main_path: str | Path | None = None,
-    data_dir_prefix: str = get_configs().RATS_DIR_PREFIX,
-    bad_epochs_dir_prefix: str = get_configs().RATS_DIR_PREFIX,
+    data_dir_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
+    bad_epochs_dir_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
 ) -> None:
     main_path = str(main_path)
     destination_path = Path(destination_path)

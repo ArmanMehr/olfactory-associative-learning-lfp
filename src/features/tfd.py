@@ -136,7 +136,7 @@ def process_spectrogram(
     prp_data: PreprocessedData,
     config: SpectrogramConfig,
     destination_path: Path | str = get_configs().SPC_DATA_BASE_PATH,
-    prefix: str = get_configs().RATS_DIR_PREFIX,
+    prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
 ) -> SpectrogramData:
     logger.info(f"Calculating spectrogram for Rat-{prp_data.metadata.ratnum}")
     destination_path = Path(destination_path)

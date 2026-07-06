@@ -399,7 +399,7 @@ def remove_bad_epochs_in_population(
     pop_data: PopulationData[T] | PopulationDynamicData[TT],
     axis: int = 0,
     bad_epochs_main_path: str | Path = get_configs().BADEPOCHS_BASE_PATH,
-    bad_epochs_dir_prefix: str = get_configs().RATS_DIR_PREFIX,
+    bad_epochs_dir_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
 ) -> None:
     bad_epochs: dict[int, list[int]] = get_bad_epochs(
         bad_epochs_main_path, bad_epochs_dir_prefix

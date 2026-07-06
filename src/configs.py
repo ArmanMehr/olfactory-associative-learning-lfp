@@ -19,7 +19,8 @@ class Configs(BaseSettings):
 
     # Base paths
     RAW_DATA_BASE_PATH: str = "data/raw"
-    BEH_DATA_BASE_PATH: str = "data/behavioral"
+    BEH_RAW_DATA_BASE_PATH: str = "data/behavioral/raw"
+    BEH_PRP_DATA_BASE_PATH: str = "data/behavioral/preprocessed"
     PRP_DATA_BASE_PATH: str = "data/preprocessed"
     PAC_DATA_BASE_PATH: str = "data/pac"
     SPC_DATA_BASE_PATH: str = "data/spectrogram"
@@ -40,7 +41,7 @@ class Configs(BaseSettings):
     RATNUMS_TO_FIX_CHANNELS: Sequence[int] = (4, 6, 7)
     BLOCK_INIT_TAG: int = 255
     ITI_TAG: int = 10
-    RATS_DIR_PREFIX: str = "rat_"
+    RATS_SAVEDATA_PREFIX: str = "rat_"
 
     # PAC calculation
     DEFAULT_PAC_DTYPE: SkipValidation[TypeAlias] = float16

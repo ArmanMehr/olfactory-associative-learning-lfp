@@ -11,6 +11,7 @@ from base import (
     PopulationData,
     PopulationDynamicData,
 )
+from behavioral import BehavioralData
 from configs import get_configs
 from features.pac import PacModel
 from features.tfd import SpectrogramData
@@ -27,7 +28,9 @@ TT = TypeVar("TT", bound=DynamicDataModelBase)
 
 class Repository(ABC, Generic[T]):
     def __init__(
-        self, base_path: str | Path, data_prefix: str = get_configs().RATS_DIR_PREFIX
+        self,
+        base_path: str | Path,
+        data_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
     ) -> None:
         self.base_path = Path(base_path)
         self.prefix = data_prefix
@@ -123,3 +126,8 @@ class PacRepository(DynamicRepository[PacModel]):
             pac.tags = merge_tags(pac.tags, pac_chunk.tags)
 
         return pac
+
+
+class BehavioralDataRepository(DynamicRepository[BehavioralData]):
+    def _load_single(self, path: Path) -> BehavioralData:
+        return BehavioralData.model_validate(read_pickle(path))

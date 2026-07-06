@@ -8,6 +8,7 @@ from analysis import (
     run_td_analysis_for_population,
 )
 from base import PopulationDynamicData
+from behavioral import preprocess_behavioral_data
 from configs import get_configs
 from features.pac import PacConfig, process_pac
 from features.tfd import SpectrogramConfig, process_spectrogram
@@ -36,6 +37,16 @@ def run_preprocess(config: PreprocessConfig, route: str) -> None:
             main_path=default_configs.RAW_DATA_BASE_PATH,
             destination_path=Path(default_configs.PRP_DATA_BASE_PATH) / route,
             config=config,
+        )
+
+
+def run_behavioral(
+    prp_repo: DataRepository, prp_config: PreprocessConfig, route: str
+) -> None:
+    if differentiate_config(default_configs.BEH_PRP_DATA_BASE_PATH, prp_config):
+        destination_path = str(Path(get_configs().BEH_PRP_DATA_BASE_PATH) / route)
+        preprocess_behavioral_data(
+            prp_repo=prp_repo, prp_route=route, destination_path=destination_path
         )
 
 
@@ -211,6 +222,9 @@ if __name__ == "__main__":
 
     # Get data repository
     data_repo = DataRepository(base_path=default_configs.PRP_DATA_BASE_PATH)
+
+    # Running behavioral data preprocessing
+    run_behavioral(prp_repo=data_repo, prp_config=prp_config, route=route)
 
     # Calculating spectrograms
     spow_config = SpectrogramConfig(twin=1, tovp=0.95, flim=(1, 15), nfft=8192)

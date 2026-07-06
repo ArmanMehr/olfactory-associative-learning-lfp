@@ -163,7 +163,7 @@ def _prepare_channel_dir(save_root: Path | str, ch1: int, ch2: int, rat: int) ->
         Path(save_root)
         / "full"
         / get_configs().PAC_CHANS_ROUTE((ch1, ch2))
-        / f"{get_configs().RATS_DIR_PREFIX}{rat}"
+        / f"{get_configs().RATS_SAVEDATA_PREFIX}{rat}"
     )
     if save_dir.exists():
         shutil.rmtree(save_dir)
