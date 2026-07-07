@@ -5,6 +5,7 @@ from logging import getLogger
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 from deepdiff import DeepDiff
 from pydantic import BaseModel
 
@@ -50,6 +51,15 @@ def save_json(d: dict, save_path: str | Path) -> None:
 def read_json(path: str | Path) -> Any:
     with open(path, "r") as f:
         return json.load(f)
+
+
+def read_csv(path: str | Path) -> pd.DataFrame:
+    return pd.read_csv(path)
+
+
+def save_csv(df: pd.DataFrame, save_path: str | Path) -> None:
+    Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(save_path, index=False)
 
 
 def differentiate_config(path: Path | str, config: BaseModel | dict) -> bool:

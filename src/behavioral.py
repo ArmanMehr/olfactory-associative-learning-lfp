@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import re
-import warnings
 from collections import defaultdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional, Sequence, cast
@@ -14,7 +13,7 @@ from pydantic import BaseModel, Field
 from base import DynamicDataModelBase
 from configs import get_configs
 from preprocess import PreprocessedData
-from utils.file_utils import read_json, save_json, save_pickle
+from utils.file_utils import read_csv, read_json, save_json, save_pickle
 from utils.path_utils import get_dir_list, get_file_list
 from utils.str_utils import contains_numbers, extract_numbers
 
@@ -28,11 +27,12 @@ OLD_STYLE_JSON_FILES = ["rat_5_p5.json"]
 NBLOCKS_PERSESSION = 8
 VIDEO_FRAME_RATE = 15
 DEFAULT_TAG_NUM = 100
+DELAYS_PATH = "data/behavioral/raw/delays.csv"
 BEHAVIORAL_LABEL_TAGS = {
     "rest": 0,
-    "non-locomotive": 1,
+    "grooming": 1,
     "vigilant": 2,
-    "grooming": 3,
+    "non-locomotive": 3,
     "locomotive": 4,
     "digging": 5,
 }
@@ -52,6 +52,10 @@ class BehavioralData(DynamicDataModelBase):
         default_factory=lambda: BEHAVIORAL_LABEL_TAGS.copy()
     )
     labellers: Sequence[int] = Field(default_factory=list)
+
+
+class BehavioralDataPreprocessConfig(BaseModel):
+    time_limits: Optional[tuple[float, float]] = (-5, 36)
 
 
 def get_rat_num(path: str | Path) -> list[int]:
@@ -195,6 +199,13 @@ def _normalize_delay(
     return delay_arr
 
 
+def read_delays_data(delays_data_path: str | Path, ratnum: int) -> np.ndarray:
+    """Read per-block delays from CSV for a given rat, sorted by block number."""
+    df = read_csv(delays_data_path)
+    rat_df = cast(pd.DataFrame, df[df["Rat"] == ratnum]).sort_values("Block")
+    return rat_df["Delay(s)"].to_numpy(dtype=np.float32)
+
+
 def _get_nblocks(beh_raw_data: BehavioralRawData, lfp_data: PreprocessedData) -> int:
     """Infer block count from LFP metadata and behavioral labels."""
     lfp_nblocks = int(lfp_data.metadata.nblocks or 0)
@@ -225,9 +236,17 @@ def _continuous_block_tags(
         end_frame = max(start_frame, int(np.ceil(float(end) * frame_rate)))
         tags[start_frame:end_frame] = int(tag)
 
-    # Fixing the default tags spiking samples
-    default_tags_idx = np.where(tags == default_tag)[0]
-    tags[default_tags_idx] = tags[default_tags_idx + 1]
+    # Nearest-neighbor fill for any remaining default-tagged frames
+    if np.any(tags == default_tag):
+        non_default = np.where(tags != default_tag)[0]
+        default = np.where(tags == default_tag)[0]
+        pos = np.searchsorted(non_default, default)
+        left = np.maximum(0, pos - 1)
+        right = np.where(pos == len(non_default), left, pos)
+        left_dist = default - non_default[left]
+        right_dist = non_default[right] - default
+        nearest = np.where(left_dist <= right_dist, left, right)
+        tags[default] = tags[non_default[nearest]]
 
     return tags
 
@@ -251,9 +270,15 @@ def _build_continuous_behavior_by_block(
 
 
 def _make_behavior_epoch_time(
-    lfp_time: np.ndarray, frame_rate: float = VIDEO_FRAME_RATE
+    lfp_time: np.ndarray,
+    frame_rate: float = VIDEO_FRAME_RATE,
+    time_limits: tuple[float, float] | None = None,
 ) -> np.ndarray:
-    """Create a behavioral epoch time vector from the LFP epoch limits."""
+    """Create a behavioral epoch time vector from the LFP epoch limits or explicit time limits."""
+    if time_limits is not None:
+        start, stop = time_limits
+        return np.arange(start, stop + 1 / frame_rate, 1 / frame_rate, dtype=np.float32)
+
     if lfp_time.size == 0:
         return np.array([], dtype=np.float32)
 
@@ -272,21 +297,13 @@ def _sample_behavior_epoch(
     """Sample one behavioral block vector around a block-relative event time."""
     sample_times = event_time + epoch_time
     sample_idx = np.round(sample_times * frame_rate).astype(np.int64)
-    epoch = np.full(len(epoch_time), fill_tag, dtype=np.uint16)
-
-    # valid = (sample_idx >= 0) & (sample_idx < len(block_tags))
-    # epoch[valid] = block_tags[sample_idx[valid]]
+    epoch = np.full(len(epoch_time), fill_tag, dtype=np.float32)
 
     try:
-        epoch = block_tags[sample_idx]
+        valid = (sample_idx >= 0) & (sample_idx < len(block_tags))
+        epoch[valid] = block_tags[sample_idx[valid]]
     except Exception:
-        with warnings.catch_warnings():
-            warnings.filterwarnings(
-                "ignore",
-                message="invalid value encountered in cast",
-                category=RuntimeWarning,
-            )
-            epoch = np.full(len(epoch_time), np.nan, dtype=np.uint16)
+        epoch = np.full(len(epoch_time), np.nan, dtype=np.float32)
 
     return epoch
 
@@ -300,7 +317,7 @@ def _epoch_behavioral_blocks(
     frame_rate: float = VIDEO_FRAME_RATE,
 ) -> np.ndarray:
     """Epoch per-block behavioral vectors using block-relative LFP event times."""
-    epochs = np.zeros((len(event_btagtimes), len(epoch_time)), dtype=np.uint16)
+    epochs = np.zeros((len(event_btagtimes), len(epoch_time)), dtype=np.float32)
 
     for trial_idx, (block, event_time) in enumerate(zip(event_blocks, event_btagtimes)):
         block_idx = int(block) - 1
@@ -324,6 +341,7 @@ def create_behavioral_data_model(
     route: str = ".",
     delay: Sequence[float] | np.ndarray | None = None,
     frame_rate: float = VIDEO_FRAME_RATE,
+    config: BehavioralDataPreprocessConfig = BehavioralDataPreprocessConfig(),
 ) -> BehavioralData:
     """Create epoch-aligned behavioral data using LFP block-relative epoch tags."""
     lfp_data = lfp_repository.get_single_data(beh_raw_data.ratnum, route=route)
@@ -338,7 +356,9 @@ def create_behavioral_data_model(
         nblocks=nblocks,
         frame_rate=frame_rate,
     )
-    epoch_time = _make_behavior_epoch_time(lfp_data.time, frame_rate=frame_rate)
+    epoch_time = _make_behavior_epoch_time(
+        lfp_data.time, frame_rate=frame_rate, time_limits=config.time_limits
+    )
     epoch_data = _epoch_behavioral_blocks(
         block_tags=block_tags,
         event_blocks=lfp_data.tags.blocks,
@@ -566,10 +586,12 @@ def merge_behavioral_data_models_by_rat(
 
 def preprocess_behavioral_data(
     prp_repo: DataRepository,
-    prp_route: str = ".",
+    config: BehavioralDataPreprocessConfig = BehavioralDataPreprocessConfig(),
     raw_data_base_path: str = get_configs().BEH_RAW_DATA_BASE_PATH,
+    delays_data_path: Optional[str] = DELAYS_PATH,
     destination_path: Optional[str] = get_configs().BEH_PRP_DATA_BASE_PATH,
     data_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
+    prp_route: str = ".",
 ) -> None:
     logger.debug("Loading and preprocessing raw behavioral data.")
 
@@ -580,13 +602,20 @@ def preprocess_behavioral_data(
     beh_data = []
     for beh_raw in beh_raw:
         prp_data = prp_repo.get_single_data(beh_raw.ratnum, route=prp_route)
-        example_delay = np.zeros(prp_data.metadata.nblocks, dtype=np.float32)
+        delay = (
+            read_delays_data(delays_data_path, beh_raw.ratnum)
+            if delays_data_path is not None
+            else np.zeros(prp_data.metadata.nblocks, dtype=np.float32)
+        )
+        # TEMP
+        delay += 0.2
 
         beh_data.append(
             create_behavioral_data_model(
                 beh_raw_data=beh_raw,
                 lfp_repository=prp_repo,
-                delay=example_delay,
+                delay=delay,
+                config=config,
             )
         )
     beh_data = merge_behavioral_data_models_by_rat(beh_data)
@@ -604,6 +633,7 @@ def preprocess_behavioral_data(
             .model_copy(update=dict(bad_epochs=[]))
             .model_dump()
         )
+        config_json["beh_prp_config"] = config.model_dump()
         save_json(
             config_json,
             Path(destination_path) / get_configs().CONFIG_FILENAME,

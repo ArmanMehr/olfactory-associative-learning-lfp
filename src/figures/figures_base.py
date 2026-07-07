@@ -61,7 +61,15 @@ class TrialLabels:
             alab = ""
 
         filter = TrialsFilter(blocks=htags, etags=atags)
-        return FilterLabel(filter=filter, label=f"{alab} in {hlab}")
+
+        if half is not None and appetite is None:
+            label = hlab
+        elif appetite is not None and half is None:
+            label = alab
+        else:
+            label = f"{alab} in {hlab}"
+
+        return FilterLabel(filter=filter, label=label)
 
 
 def make_figure(

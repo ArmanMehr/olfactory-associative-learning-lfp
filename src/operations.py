@@ -14,6 +14,7 @@ from base import (
     SubjectMetadata,
     TrialsFilter,
 )
+from behavioral import BehavioralData
 from configs import get_configs
 from features.pac import PacModel
 from features.tfd import SpectrogramData
@@ -234,28 +235,46 @@ class BaselineNormalize(DataOperation[TT]):
 
 class AverageOverAxis(DataOperation[T]):
     def __init__(
-        self, axis: int | tuple[int, ...] = -1, keepdims: bool = False
+        self,
+        axis: int | tuple[int, ...] = -1,
+        keepdims: bool = False,
+        ignore_nan: bool = False,
     ) -> None:
         self.axis = axis if isinstance(axis, tuple) else (axis,)
         self.keepdims = keepdims
+        self.ignore_nan = ignore_nan
 
     def apply(self, data_model: T) -> T:
         data_model_new = data_model.model_copy(deep=True)
-        mean_data = np.mean(data_model_new.data, axis=self.axis, keepdims=self.keepdims)
+
+        avg_operator = np.nanmean if self.ignore_nan else np.mean
+        mean_data = avg_operator(
+            data_model_new.data, axis=self.axis, keepdims=self.keepdims
+        )
+
         data_model_new.data = np.atleast_1d(mean_data)
         return data_model_new
 
 
 class MaximumOverAxis(DataOperation[T]):
     def __init__(
-        self, axis: int | tuple[int, ...] = -1, keepdims: bool = False
+        self,
+        axis: int | tuple[int, ...] = -1,
+        keepdims: bool = False,
+        ignore_nan: bool = False,
     ) -> None:
         self.axis = axis if isinstance(axis, tuple) else (axis,)
         self.keepdims = keepdims
+        self.ignore_nan = ignore_nan
 
     def apply(self, data_model: T) -> T:
         data_model_new = data_model.model_copy(deep=True)
-        max_data = np.max(data_model_new.data, axis=self.axis, keepdims=self.keepdims)
+
+        max_operator = np.nanmax if self.ignore_nan else np.nanmax
+        max_data = max_operator(
+            data_model_new.data, axis=self.axis, keepdims=self.keepdims
+        )
+
         data_model_new.data = np.atleast_1d(max_data)
         return data_model_new
 
@@ -393,6 +412,32 @@ class ApplyMovingAverage(DataOperation[T]):
         data_model_new.data = data_model_new.data.take(idx, axis=self.axis)
 
         return data_model_new
+
+
+class BinarizeBehavioralData(DataOperation[BehavioralData]):
+    def __init__(self, tags_to_one: Sequence[int], temp_tag: int = 100) -> None:
+        self.tags_to_one = tags_to_one
+        self.temp_tag = temp_tag
+
+    def apply(self, data_model: T) -> T:
+        logger.debug("Binarizing the behavioral data...")
+        beh_data_new = data_model.model_copy(deep=True)
+
+        if self.temp_tag in beh_data_new.data:
+            raise ValueError(
+                f"The temp_tag: {self.temp_tag} should not be exist in the behavioral data."
+            )
+
+        for tag in self.tags_to_one:
+            if not np.isin(tag, beh_data_new.data):
+                logger.warning("Tag: %s doesn't exist in behavioral data.", tag)
+                continue
+            beh_data_new.data[beh_data_new.data == tag] = self.temp_tag
+
+        beh_data_new.data[beh_data_new.data != self.temp_tag] = 0
+        beh_data_new.data[beh_data_new.data == self.temp_tag] = 1
+
+        return beh_data_new
 
 
 def remove_bad_epochs_in_population(

@@ -8,7 +8,7 @@ from analysis import (
     run_td_analysis_for_population,
 )
 from base import PopulationDynamicData
-from behavioral import preprocess_behavioral_data
+from behavioral import BehavioralDataPreprocessConfig, preprocess_behavioral_data
 from configs import get_configs
 from features.pac import PacConfig, process_pac
 from features.tfd import SpectrogramConfig, process_spectrogram
@@ -41,12 +41,18 @@ def run_preprocess(config: PreprocessConfig, route: str) -> None:
 
 
 def run_behavioral(
-    prp_repo: DataRepository, prp_config: PreprocessConfig, route: str
+    beh_prp_config: BehavioralDataPreprocessConfig,
+    prp_repo: DataRepository,
+    prp_config: PreprocessConfig,
+    route: str,
 ) -> None:
     if differentiate_config(default_configs.BEH_PRP_DATA_BASE_PATH, prp_config):
         destination_path = str(Path(get_configs().BEH_PRP_DATA_BASE_PATH) / route)
         preprocess_behavioral_data(
-            prp_repo=prp_repo, prp_route=route, destination_path=destination_path
+            prp_repo=prp_repo,
+            config=beh_prp_config,
+            prp_route=route,
+            destination_path=destination_path,
         )
 
 
@@ -202,6 +208,7 @@ def run_td_analysis(
 if __name__ == "__main__":
     route = "."
     calc_pac = False
+    generate_figures = False
 
     pac_intime_ignore_chans = [(0, 2), (1, 2), (2, 2)]
     pac_como_chans = (1, 1)
@@ -224,7 +231,13 @@ if __name__ == "__main__":
     data_repo = DataRepository(base_path=default_configs.PRP_DATA_BASE_PATH)
 
     # Running behavioral data preprocessing
-    run_behavioral(prp_repo=data_repo, prp_config=prp_config, route=route)
+    beh_prp_config = BehavioralDataPreprocessConfig()
+    run_behavioral(
+        beh_prp_config=beh_prp_config,
+        prp_repo=data_repo,
+        prp_config=prp_config,
+        route=route,
+    )
 
     # Calculating spectrograms
     spow_config = SpectrogramConfig(twin=1, tovp=0.95, flim=(1, 15), nfft=8192)
@@ -289,22 +302,23 @@ if __name__ == "__main__":
         baseline_norm=td_analysis_baseline_norm,
     )
 
-    # Figure 2
-    fig2_config = Figure2Config()
-    generate_figure_2(fig2_config)
+    if generate_figures:
+        # Figure 2
+        fig2_config = Figure2Config()
+        generate_figure_2(fig2_config)
 
-    # Figure 3
-    fig3_config = Figure3Config()
-    generate_figure_3(fig3_config)
+        # Figure 3
+        fig3_config = Figure3Config()
+        generate_figure_3(fig3_config)
 
-    # Figure 4
-    fig4_config = Figure4Config()
-    generate_figure_4(fig4_config)
+        # Figure 4
+        fig4_config = Figure4Config()
+        generate_figure_4(fig4_config)
 
-    # Supplementary Figure 2
-    supfig2_config = SupFigure2Config()
-    generate_sup_fig_2(supfig2_config)
+        # Supplementary Figure 2
+        supfig2_config = SupFigure2Config()
+        generate_sup_fig_2(supfig2_config)
 
-    # Supplementary Figure 3
-    supfig3_config = DEFAULT_SUPFIG3_CONFIG
-    generate_sup_fig_3(supfig3_config)
+        # Supplementary Figure 3
+        supfig3_config = DEFAULT_SUPFIG3_CONFIG
+        generate_sup_fig_3(supfig3_config)
