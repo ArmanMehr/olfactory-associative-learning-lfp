@@ -430,7 +430,11 @@ class BinarizeBehavioralData(DataOperation[BehavioralData]):
 
         for tag in self.tags_to_one:
             if not np.isin(tag, beh_data_new.data):
-                logger.warning("Tag: %s doesn't exist in behavioral data.", tag)
+                logger.warning(
+                    "Tag: %s doesn't exist in rat %s behavioral data.",
+                    tag,
+                    beh_data_new.metadata.ratnum,
+                )
                 continue
             beh_data_new.data[beh_data_new.data == tag] = self.temp_tag
 

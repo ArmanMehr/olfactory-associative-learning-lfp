@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 FRAGMENTED_LABELLERS = ["p1"]
 OLD_STYLE_JSON_FILES = ["rat_5_p5.json"]
 NBLOCKS_PERSESSION = 8
-VIDEO_FRAME_RATE = 15
+VIDEO_FRAME_RATE = 24.0039580995
 DEFAULT_TAG_NUM = 100
 DELAYS_PATH = "data/behavioral/raw/delays.csv"
 BEHAVIORAL_LABEL_TAGS = {
@@ -36,6 +36,7 @@ BEHAVIORAL_LABEL_TAGS = {
     "locomotive": 4,
     "digging": 5,
 }
+SUBJECT_LABELLERS = {1: 4, 2: 2, 3: 6, 4: 6, 5: 2, 6: 6}
 
 
 class BehavioralRawData(BaseModel):
@@ -356,6 +357,56 @@ def create_behavioral_data_model(
         nblocks=nblocks,
         frame_rate=frame_rate,
     )
+
+    # # For testing (Temporary)
+    # labeller = 6
+    # ratnum = 3
+    # if beh_raw_data.labeller == labeller and beh_raw_data.ratnum == ratnum:
+    #     import matplotlib.pyplot as plt
+    #
+    #     repo = DataRepository("data/preprocessed")
+    #     prp_data = repo.get_single_data(1)
+    #
+    #     # delay_cp = delay_arr.copy()
+    #     delay_cp = np.zeros_like(delay_arr)
+    #
+    #     fig, ax = plt.subplots(8, 1, figsize=(8, 8), layout="constrained")
+    #     for block_num in range(8):
+    #         tag_times = prp_data.tags.btagtimes
+    #         tag_times = tag_times[10 * block_num : 10 * (block_num + 1)]
+    #         tag_times -= delay_cp[block_num]
+    #
+    #         tags = prp_data.tags.etags
+    #
+    #         time = np.arange(len(block_tags[block_num])) / VIDEO_FRAME_RATE
+    #         ax[block_num].plot(time, block_tags[block_num])
+    #         for tgtime, tag in zip(tag_times, tags):
+    #             ax[block_num].axvline(tgtime, color="k", linestyle="--")
+    #             y = ax[block_num].get_ylim()[1]
+    #             ax[block_num].text(tgtime, y, tag)
+    #             ax[block_num].set_ylabel(f"block {block_num + 1}")
+    #             ax[block_num].autoscale(tight=True, axis="x")
+    #     fig.suptitle(f"Labeller-Rat: {labeller}-{ratnum}")
+    #     plt.savefig("figures/behavioral_test/person_1.png", dpi=300)
+    #     plt.show()
+
+    # if beh_raw_data.labeller == 4 and beh_raw_data.ratnum == 1:
+    #     import matplotlib.pyplot as plt
+    #     block_num = 0
+    #     tag_times = prp_data.tags.btagtimes
+    #     tag_times = tag_times[8 * block_num : 8 * (block_num + 1)]
+    #     tag_times -= 0.7
+    #
+    #     tags = prp_data.tags.etags
+    #
+    #     time = np.arange(len(block_tags[block_num])) / VIDEO_FRAME_RATE
+    #     plt.plot(time, block_tags[block_num])
+    #     for tgtime, tag in zip(tag_times, tags):
+    #         plt.axvline(tgtime, color="k", linestyle="--")
+    #         y = plt.gca().get_ylim()[1]
+    #         plt.text(tgtime, y, tag)
+    #     plt.show()
+
     epoch_time = _make_behavior_epoch_time(
         lfp_data.time, frame_rate=frame_rate, time_limits=config.time_limits
     )
@@ -579,6 +630,11 @@ def merge_behavioral_data_models_by_rat(
         result = group[0]
         for other in group[1:]:
             result = merge_behavioral_data_models(result, other)
+        if result.data.ndim == 2:
+            result = result.model_copy(
+                deep=True,
+                update={"data": result.data[:, np.newaxis, :]},
+            )
         merged.append(result)
 
     return merged
@@ -601,14 +657,16 @@ def preprocess_behavioral_data(
 
     beh_data = []
     for beh_raw in beh_raw:
+        labeller = SUBJECT_LABELLERS.get(beh_raw.ratnum)
+        if labeller and beh_raw.labeller != labeller:
+            continue
+
         prp_data = prp_repo.get_single_data(beh_raw.ratnum, route=prp_route)
         delay = (
             read_delays_data(delays_data_path, beh_raw.ratnum)
             if delays_data_path is not None
             else np.zeros(prp_data.metadata.nblocks, dtype=np.float32)
         )
-        # TEMP
-        delay += 0.2
 
         beh_data.append(
             create_behavioral_data_model(
@@ -638,3 +696,14 @@ def preprocess_behavioral_data(
             config_json,
             Path(destination_path) / get_configs().CONFIG_FILENAME,
         )
+
+
+# For testing (Temporary)
+if __name__ == "__main__":
+    from repository import DataRepository
+
+    repo = DataRepository("data/preprocessed")
+    config = BehavioralDataPreprocessConfig()
+    preprocess_behavioral_data(
+        prp_repo=repo, config=config, delays_data_path=None, destination_path=None
+    )
