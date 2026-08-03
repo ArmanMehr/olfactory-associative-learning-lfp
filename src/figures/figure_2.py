@@ -294,7 +294,7 @@ def plot_spow_bars(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         if isinstance(analysis_result.pvalues, np.ndarray):
             pvalue = float(analysis_result.pvalues[0])
         else:
-            pvalue = float(analysis_result.pvalues)
+            pvalue = analysis_result.pvalues
 
         logger.info(
             f"{trial_labels.appetite_labels[0]} vs {trial_labels.appetite_labels[1]} "

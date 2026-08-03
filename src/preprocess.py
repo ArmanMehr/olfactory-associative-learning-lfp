@@ -397,7 +397,7 @@ def get_bad_epochs(
             logger.warning("The files in bad epochs main path must be .txt format.")
             continue
 
-        ratnum = find_num_after_str(str(file.stem), bad_epochs_dir_prefix)
+        ratnum = find_num_after_str(file.stem, bad_epochs_dir_prefix)
         with open(file, "r") as f:
             content = f.read()
         try:
@@ -434,7 +434,7 @@ def preprocess_all_data(
 
     bad_epochs = get_bad_epochs(bad_epochs_main_path, bad_epochs_dir_prefix)
     for rdir in rat_dirs:
-        ratnum = find_num_after_str(str(rdir.stem), data_dir_prefix)
+        ratnum = find_num_after_str(rdir.stem, data_dir_prefix)
 
         try:
             channels = get_configs().CHANNELS_NAME

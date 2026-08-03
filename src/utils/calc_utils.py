@@ -40,7 +40,7 @@ def nan_lfilter(
         mask = ~np.isnan(segment)
 
         if np.any(mask):
-            filtered_vals = filter_func(b, a, segment[mask])
+            filtered_vals = filter_func(np.asarray(b), np.asarray(a), segment[mask])
             filtered_output[full_idx_tuple][mask] = filtered_vals
 
     return filtered_output

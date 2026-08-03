@@ -99,6 +99,7 @@ class Analysis(BaseModel, ABC, Generic[T]):
 class TrialsBasedAnalysis(Analysis[T], ABC):
     comparisons: list[TrialsFilter]
     stat_test: StatTest = "ttest"
+    ignore_nan: bool = False
 
     @field_validator("comparisons")
     @classmethod
@@ -125,7 +126,10 @@ class TrialsBasedAnalysis(Analysis[T], ABC):
     def _extract_single_comparison(
         self, pop_data: PopulationData, comparison: TrialsFilter
     ) -> np.ndarray:
-        pipeline = [FilterDataByTrials(comparison), AverageOverAxis(axis=0)]
+        pipeline: list[DataOperation] = [
+            FilterDataByTrials(comparison),
+            AverageOverAxis(axis=0),
+        ]
         filtered_data = pop_data.apply_operations_pipeline(pipeline)
         return filtered_data.data.squeeze()
 
@@ -141,8 +145,8 @@ class TrialsBasedAnalysis(Analysis[T], ABC):
 
     def _get_reducer(self, axis: int | tuple[int, ...], operation: WindowOperation):
         if operation == "avg":
-            return AverageOverAxis(axis=axis)
-        return MaximumOverAxis(axis=axis)
+            return AverageOverAxis(axis=axis, ignore_nan=self.ignore_nan)
+        return MaximumOverAxis(axis=axis, ignore_nan=self.ignore_nan)
 
 
 class SimpleAnalysis(Analysis[PopulationData]):
@@ -201,7 +205,7 @@ class IntimeAnalysis(TrialsBasedAnalysis[PopulationDynamicData]):
     def _reduce_time_window(
         self, pop_data: PopulationDynamicData
     ) -> PopulationDynamicData:
-        pipeline = [
+        pipeline: list[DataOperation] = [
             LimitDataTime(self.time_window, axis=-1),
             self._get_reducer(axis=-1, operation=self.window_op),
         ]
@@ -214,13 +218,14 @@ class MeshAnalysis(TrialsBasedAnalysis[PopulationData]):
     xaxis: int = -1
     yaxis: int = -1
     window_op: WindowOperation = "max"
+    ignore_nan: bool = False
 
     def run(self, pop_data: PopulationData) -> AnalysisResult:
         windowed_data = self._reduce_mesh_window(pop_data)
         return self._comparison_result(windowed_data)
 
     def _reduce_mesh_window(self, pop_data: PopulationData) -> PopulationData:
-        pipeline = [
+        pipeline: list[DataOperation] = [
             LimitDataTime(self.xwindow, axis=self.xaxis),
             LimitDataTime(self.ywindow, axis=self.yaxis),
             self._get_reducer(axis=(self.xaxis, self.yaxis), operation=self.window_op),
@@ -279,12 +284,13 @@ class CorrelationAnalysis(BaseModel):
         self, x_data: np.ndarray, y_data: np.ndarray
     ) -> tuple[float, float]:
         permutation_method = PermutationMethod(n_resamples=self.n_perm)
-        return pearsonr(
+        result = pearsonr(
             x_data,
             y_data,
             method=permutation_method,
             alternative=self.alternative,
         )
+        return float(result.statistic), float(result.pvalue)
 
 
 class TemporalDifferenceAnalysisResult(AnalysisResult):

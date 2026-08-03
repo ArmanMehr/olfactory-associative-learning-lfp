@@ -18,12 +18,16 @@ dependencies = [
     "tqdm>=4.67.3",
 ]
 
-
-[tool.basedpyright]
-typeCheckingMode = "standard"
+[tool.pyrefly]
+preset = 'default'
+project-includes = [
+    "**/*.py*",
+    "**/*.ipynb",
+]
 
 [dependency-groups]
 dev = [
     "basedpyright>=1.39.5",
+    "pyrefly>=1.1.1",
     "streamlit>=1.58.0",
 ]

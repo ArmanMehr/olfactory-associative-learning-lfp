@@ -112,7 +112,7 @@ class PacRepository(DynamicRepository[PacModel]):
     def _collect_pac_chunks(self, path: Path) -> PacModel:
         chunk_files: list[Path] = []
         for child in path.iterdir():
-            if not child.is_file() or "chunk-" not in str(child.stem):
+            if not child.is_file() or "chunk-" not in child.stem:
                 continue
             chunk_files.append(child)
         chunk_files = sorted(chunk_files, key=str)

@@ -1,5 +1,5 @@
 from functools import cache
-from typing import Callable, Literal, Sequence, TypeAlias
+from typing import Callable, Literal, Sequence
 
 from numpy import float16
 from pydantic import SkipValidation
@@ -44,7 +44,7 @@ class Configs(BaseSettings):
     RATS_SAVEDATA_PREFIX: str = "rat_"
 
     # PAC calculation
-    DEFAULT_PAC_DTYPE: SkipValidation[TypeAlias] = float16
+    DEFAULT_PAC_DTYPE: SkipValidation[type] = float16
     PAC_CHUNK_FILE_PREFIX: str = "chunk-"
     DEFAULT_N_CHUNKS: int = 8
     PAC_TWIN_ROUTE: Callable[[tuple[float, float]], str] = lambda twin: (

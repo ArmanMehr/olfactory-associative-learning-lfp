@@ -384,7 +384,7 @@ def save_figure(
         return
     if platform.system() == "Darwin":
         subprocess.call(("open", f"{save_path}.png"))
-    elif platform.system() == "Windows":
-        os.startfile(f"{save_path}.png")
+    if platform.system() == "Windows":
+        os.startfile(f"{save_path}.png")  # type: ignore[attr-defined]
     else:
         subprocess.call(("xdg-open", f"{save_path}.png"))

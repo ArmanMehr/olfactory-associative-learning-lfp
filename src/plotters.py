@@ -324,7 +324,7 @@ class BaseBarPlotter(DataPlotter, ABC):
         ax: Axes,
         fontsize: Optional[int],
     ) -> float:
-        y = float(bar_top + layout.zero_y_offset)
+        y = bar_top + layout.zero_y_offset
         self.add_pvalue_vs_zero(
             pval=pval,
             x=x,
@@ -576,8 +576,8 @@ class SingleBoxPlotter(BaseSingleBarPlotter):
     mean_size: float = 4
     show_subjects: bool = False
     subject_color: str = "gray"
-    subject_alpha: float = 0.5
-    subject_size: float = 3
+    subject_alpha: float = 0.7
+    subject_size: float = 10
     subject_jitter: float = 0.05
     legend: bool = False
     series_labels: Optional[list[str]] = None

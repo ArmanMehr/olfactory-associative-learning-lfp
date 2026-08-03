@@ -195,7 +195,7 @@ def _analysis_pac_intime_bars(
     if isinstance(analysis_result.pvalues, np.ndarray):
         pvalue = float(analysis_result.pvalues[0])
     else:
-        pvalue = float(analysis_result.pvalues)
+        pvalue = analysis_result.pvalues
     return pvalue
 
 

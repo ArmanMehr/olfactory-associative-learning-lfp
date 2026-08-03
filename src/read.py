@@ -181,7 +181,7 @@ def read_blocks_data(
     concatenated_data = np.concatenate(data_blocks, axis=1)
     concatenated_tags = np.concatenate(tags_blocks, axis=0)
 
-    time = np.arange(concatenated_data.shape[1]) / float(sample_rate)
+    time = np.arange(concatenated_data.shape[1]) / sample_rate
 
     nch = concatenated_data.shape[0]
     if not channels:

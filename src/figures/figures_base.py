@@ -107,7 +107,7 @@ def preprocess_spectrogeam(
     baseline_norm: bool,
     average_over_freqs: bool = False,
 ):
-    pipeline = []
+    pipeline: list[DataOperation[SpectrogramData]] = []
     if channel is not None:
         pipeline.append(TakeInAxis(indices=[channel], axis=1))
     if tlim:

@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from logging import getLogger
 from pathlib import Path
-from typing import Generic, Literal, Optional, Sequence, TypeVar, cast
+from typing import Generic, Literal, Optional, Sequence, TypeVar
 
 import numpy as np
 
@@ -94,7 +94,7 @@ class FilterDataByTrials(DataOperation[T]):
             )
             data_model_new.tags = filter_tags(data_model_new.tags, trials_idx)
 
-        return cast(T, data_model_new)
+        return data_model_new
 
 
 class LimitDataTime(DataOperation[TT]):
@@ -409,7 +409,7 @@ class ApplyMovingAverage(DataOperation[T]):
             )
         else:
             idx = np.arange(self.order, data_model_new.data.shape[self.axis])
-        data_model_new.data = data_model_new.data.take(idx, axis=self.axis)
+        data_model_new.data = np.take(data_model_new.data, indices=idx, axis=self.axis)  # type: ignore
 
         return data_model_new
 
@@ -453,7 +453,7 @@ def remove_bad_epochs_in_population(
     bad_epochs: dict[int, list[int]] = get_bad_epochs(
         bad_epochs_main_path, bad_epochs_dir_prefix
     )
-    pop_data_new = []
+    pop_data_new: list[T | TT] = []
     for subject_data in pop_data.pop_data:
         if not hasattr(subject_data, "metadata"):
             raise ValueError("Subject data doesn't have metadata attribute.")
@@ -468,4 +468,4 @@ def remove_bad_epochs_in_population(
                 subject_data
             )
         pop_data_new.append(subject_data)
-    pop_data.pop_data = pop_data_new
+    pop_data.pop_data = pop_data_new  # type: ignore

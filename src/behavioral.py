@@ -4,7 +4,7 @@ import logging
 import re
 from collections import defaultdict
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional, Sequence, cast
+from typing import TYPE_CHECKING, Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from base import DynamicDataModelBase
 from configs import get_configs
 from preprocess import PreprocessedData
-from utils.file_utils import read_csv, read_json, save_json, save_pickle
+from utils.file_utils import read_json, save_json, save_pickle
 from utils.path_utils import get_dir_list, get_file_list
 from utils.str_utils import contains_numbers, extract_numbers
 
@@ -36,7 +36,8 @@ BEHAVIORAL_LABEL_TAGS = {
     "locomotive": 4,
     "digging": 5,
 }
-SUBJECT_LABELLERS = {1: 4, 2: 2, 3: 6, 4: 6, 5: 2, 6: 6}
+SUBJECT_LABELLERS = {1: 4, 2: 2, 3: 6, 4: 6, 5: 7, 6: 6, 7: 7}
+EXCLUDING_RATS: list[int] = []
 
 
 class BehavioralRawData(BaseModel):
@@ -202,14 +203,14 @@ def _normalize_delay(
 
 def read_delays_data(delays_data_path: str | Path, ratnum: int) -> np.ndarray:
     """Read per-block delays from CSV for a given rat, sorted by block number."""
-    df = read_csv(delays_data_path)
-    rat_df = cast(pd.DataFrame, df[df["Rat"] == ratnum]).sort_values("Block")
+    df = pd.read_csv(delays_data_path)
+    rat_df = df[df["Rat"] == ratnum].sort_values("Block")
     return rat_df["Delay(s)"].to_numpy(dtype=np.float32)
 
 
 def _get_nblocks(beh_raw_data: BehavioralRawData, lfp_data: PreprocessedData) -> int:
     """Infer block count from LFP metadata and behavioral labels."""
-    lfp_nblocks = int(lfp_data.metadata.nblocks or 0)
+    lfp_nblocks = lfp_data.metadata.nblocks or 0
     block_values = beh_raw_data.data["block"].to_numpy()
     beh_nblocks = int(np.max(block_values)) if block_values.size else 0
     return max(lfp_nblocks, beh_nblocks)
@@ -260,10 +261,7 @@ def _build_continuous_behavior_by_block(
     """Build one continuous behavioral tag vector per block."""
     return [
         _continuous_block_tags(
-            cast(
-                pd.DataFrame,
-                beh_raw_data.data.loc[beh_raw_data.data["block"] == block_idx],
-            ),
+            beh_raw_data.data.loc[beh_raw_data.data["block"] == block_idx],
             frame_rate=frame_rate,
         )
         for block_idx in range(1, nblocks + 1)
@@ -358,25 +356,30 @@ def create_behavioral_data_model(
         frame_rate=frame_rate,
     )
 
-    # # For testing (Temporary)
-    # labeller = 6
-    # ratnum = 3
+    # For testing (Temporary)
+    # labeller = 7
+    # ratnum = 7
     # if beh_raw_data.labeller == labeller and beh_raw_data.ratnum == ratnum:
     #     import matplotlib.pyplot as plt
     #
     #     repo = DataRepository("data/preprocessed")
-    #     prp_data = repo.get_single_data(1)
+    #     prp_data = repo.get_single_data(ratnum)
+    #
+    #     # print(rat1.tags.etags[rat1.tags.blocks == 1])
+    #     # print(rat5.tags.etags[rat5.tags.blocks == 1])
     #
     #     # delay_cp = delay_arr.copy()
-    #     delay_cp = np.zeros_like(delay_arr)
+    #     # delay_cp = np.zeros_like(delay_arr)
     #
     #     fig, ax = plt.subplots(8, 1, figsize=(8, 8), layout="constrained")
+    #     # for block_num in range(8):
     #     for block_num in range(8):
     #         tag_times = prp_data.tags.btagtimes
-    #         tag_times = tag_times[10 * block_num : 10 * (block_num + 1)]
-    #         tag_times -= delay_cp[block_num]
+    #         # tag_times = tag_times[10 * block_num : 10 * (block_num + 1)]
+    #         tag_times = tag_times[prp_data.tags.blocks == (block_num + 1)]
+    #         # tag_times -= delay_cp[block_num]
     #
-    #         tags = prp_data.tags.etags
+    #         tags = prp_data.tags.etags[prp_data.tags.blocks == (block_num + 1)]
     #
     #         time = np.arange(len(block_tags[block_num])) / VIDEO_FRAME_RATE
     #         ax[block_num].plot(time, block_tags[block_num])
@@ -538,9 +541,7 @@ def get_behavioral_data(
 
         for file in list_of_files:
             json_data = read_json(file)
-            if str(Path(file).name).lower() in [
-                f.lower() for f in OLD_STYLE_JSON_FILES
-            ]:
+            if Path(file).name.lower() in [f.lower() for f in OLD_STYLE_JSON_FILES]:
                 json_data = transform_video_labels(json_data)
             preprocessed = preprocess_json_data(
                 json_data, labeller=labeller, filename=Path(file).name
@@ -651,14 +652,16 @@ def preprocess_behavioral_data(
 ) -> None:
     logger.debug("Loading and preprocessing raw behavioral data.")
 
-    beh_raw = get_behavioral_data(base_path=raw_data_base_path)
-    if not beh_raw:
+    beh_raw_list = get_behavioral_data(base_path=raw_data_base_path)
+    if not beh_raw_list:
         raise RuntimeError("No behavioral data found.")
 
     beh_data = []
-    for beh_raw in beh_raw:
+    for beh_raw in beh_raw_list:
         labeller = SUBJECT_LABELLERS.get(beh_raw.ratnum)
-        if labeller and beh_raw.labeller != labeller:
+        if beh_raw.ratnum in EXCLUDING_RATS or (
+            labeller and beh_raw.labeller != labeller
+        ):
             continue
 
         prp_data = prp_repo.get_single_data(beh_raw.ratnum, route=prp_route)

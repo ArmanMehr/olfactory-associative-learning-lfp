@@ -222,7 +222,7 @@ def _get_diff_for_half(
 
 
 def _get_pac_como_diff_bar(pac_diff: PacPopulation, config: Figure3Config):
-    pipe = [
+    pipe: list[DataOperation[PacModel]] = [
         LimitPacFreq(
             fph=config.fph_intime,
             famp=config.famp_intime,
@@ -243,7 +243,7 @@ def _analysis_pac_como_bars(pac_bars_pop: list[PacPopulation]) -> Sequence[float
         if isinstance(analysis_result.pvalues, np.ndarray):
             pvalues.append(float(analysis_result.pvalues[0]))
         else:
-            pvalues.append(float(analysis_result.pvalues))
+            pvalues.append(analysis_result.pvalues)
     return pvalues
 
 
@@ -255,7 +255,7 @@ def _analysis_pac_intime_bars(
     if isinstance(analysis_result.pvalues, np.ndarray):
         pvalue = float(analysis_result.pvalues[0])
     else:
-        pvalue = float(analysis_result.pvalues)
+        pvalue = analysis_result.pvalues
     return pvalue
 
 
