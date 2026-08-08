@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from functools import cache, lru_cache
 from pathlib import Path
-from typing import Generic, Sequence, TypeVar
 
 import numpy as np
 
@@ -22,11 +22,8 @@ from utils.str_utils import find_num_after_str
 
 CONFIGS = get_configs()
 
-T = TypeVar("T", bound=DataModelBase)
-TT = TypeVar("TT", bound=DynamicDataModelBase)
 
-
-class Repository(ABC, Generic[T]):
+class Repository[T: DataModelBase](ABC):
     def __init__(
         self,
         base_path: str | Path,
@@ -39,7 +36,8 @@ class Repository(ABC, Generic[T]):
     def _load_single(self, path: Path) -> T:
         raise NotImplementedError
 
-    @lru_cache(maxsize=CONFIGS.REPO_CACHE_SIZE)
+    # ponytail: repository instances are long-lived; caching keyed on self is intentional
+    @lru_cache(maxsize=CONFIGS.REPO_CACHE_SIZE)  # noqa: B019
     def get_single_data(self, ratnum: int, route: str = ".") -> T:
         data_path_list = self._get_data_path_list(route)
         path = data_path_list.get(ratnum)
@@ -65,7 +63,8 @@ class Repository(ABC, Generic[T]):
     def data_exists(self, ratnum: int, route: str = ".") -> bool:
         return ratnum in self._get_data_path_list(route)
 
-    @cache
+    # ponytail: repository instances are long-lived; caching keyed on self is intentional
+    @cache  # noqa: B019
     def _get_data_path_list(self, route: str) -> dict[int, Path]:
         path = self.base_path / route
         data_files_list: dict[int, Path] = {}
@@ -80,7 +79,7 @@ class Repository(ABC, Generic[T]):
         return len(self._get_data_path_list(route))
 
 
-class DynamicRepository(Repository[TT], Generic[TT]):
+class DynamicRepository[TT: DynamicDataModelBase](Repository[TT]):
     def get_multiple_data(
         self, ratnums: Sequence[int], route: str = "."
     ) -> PopulationDynamicData[TT]:

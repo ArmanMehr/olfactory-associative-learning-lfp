@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, Optional, Self, Sequence
+from typing import Any, Literal, Self
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -46,7 +47,7 @@ class Plotter(BaseModel, ABC):
     pyplot_kwargs: dict[str, Any] = Field(default_factory=dict)
 
     @abstractmethod
-    def plot(self, ax: Optional[Axes] = None) -> Axes:
+    def plot(self, ax: Axes | None = None) -> Axes:
         return ax if ax is not None else plt.gca()
 
 
@@ -56,7 +57,7 @@ class DataPlotter(Plotter):
     ylabel: str | None = None
     title: str | None = None
 
-    def plot(self, ax: Optional[Axes] = None) -> Axes:
+    def plot(self, ax: Axes | None = None) -> Axes:
         ax = super().plot(ax)
         if self.xlabel:
             ax.set_xlabel(self.xlabel)
@@ -82,16 +83,16 @@ class DynamicPlotter(DataPlotter, ABC):
 
 class ComparisonPlotter(DataPlotter):
     labels: list[str] = Field(default_factory=list)
-    colors: Optional[list[str]] = None
+    colors: list[str] | None = None
     legend: bool = False
-    legend_fontsize: Optional[float] = None
+    legend_fontsize: float | None = None
 
 
 class ComparisonIntimePlotter(ComparisonPlotter, DynamicPlotter):
     time_window: tuple[float, float] | None = None
     stim_onset: bool = True
 
-    def plot(self, ax: Optional[Axes] = None) -> Axes:
+    def plot(self, ax: Axes | None = None) -> Axes:
         ax = super().plot(ax)
         if not self.data:
             return ax
@@ -131,14 +132,14 @@ class ColorbarPlotter(Plotter):
     mesh: QuadMesh
     fig: Figure
     location: Literal["left", "top", "right", "bottom"] = "right"
-    ticks_pos: Optional[Literal["left", "right"]] = None
+    ticks_pos: Literal["left", "right"] | None = None
     shrink: float = 1.0
     pad: float = 0
     label: str | None = None
     label_loc: str = "center"
     parent_axes: list[Axes] | None = None
 
-    def plot(self, ax: Optional[Axes | np.ndarray] = None) -> None:  # type: ignore
+    def plot(self, ax: Axes | np.ndarray | None = None) -> None:  # type: ignore
         if getattr(self, "mesh", None) is None:
             raise ValueError("mesh attribute must be set before plotting")
         plot_mesh_colorbar(
@@ -155,24 +156,24 @@ class ColorbarPlotter(Plotter):
         )
 
 
-class MeshPlotter(DataPlotter, ABC):
+class MeshPlotter(DataPlotter):
     xvec: np.ndarray
     yvec: np.ndarray
     cmap: str = Field(default_factory=lambda: CONFIGS.COLORMAP)
     vmin: float | None = None
     vmax: float | None = None
-    shading: Optional[Literal["flat", "nearest", "gouraud", "auto"]] = None
+    shading: Literal["flat", "nearest", "gouraud", "auto"] | None = None
     rectangle: tuple[tuple[float, float], float, float] | None = None
     colorbar: bool = False
     cbar_location: Literal["left", "top", "right", "bottom"] | None = None
     cbar_shrink: float = 1
-    cbar_label: Optional[str] = None
-    norm: Optional[Normalize] = None
+    cbar_label: str | None = None
+    norm: Normalize | None = None
 
-    _mesh: Optional[QuadMesh] = None
-    _colorbar: Optional[Colorbar] = None
+    _mesh: QuadMesh | None = None
+    _colorbar: Colorbar | None = None
 
-    def plot(self, ax: Optional[Axes] = None) -> Axes:
+    def plot(self, ax: Axes | None = None) -> Axes:
         ax = super().plot(ax)
         data = self.data[0].squeeze()
         if len(self.xvec) != data.shape[1] or len(self.yvec) != data.shape[0]:
@@ -237,8 +238,8 @@ class BaseBarPlotter(DataPlotter, ABC):
         pval: float,
         x: float,
         y: float,
-        ax: Optional[Axes] = None,
-        fontsize: Optional[int] = None,
+        ax: Axes | None = None,
+        fontsize: int | None = None,
     ) -> Axes:
         ax = ax if ax is not None else plt.gca()
         symbol = get_pval_symbol(pval, self.correction_coef)
@@ -253,10 +254,10 @@ class BaseBarPlotter(DataPlotter, ABC):
         y_base: float,
         bar_height: float,
         text_height: float,
-        ax: Optional[Axes] = None,
+        ax: Axes | None = None,
         line_width: float = 1.5,
         color: str = "k",
-        font_size: Optional[float] = None,
+        font_size: float | None = None,
     ) -> Axes:
         ax = ax if ax is not None else plt.gca()
         symbol = get_pval_symbol(pval, self.correction_coef)
@@ -274,9 +275,7 @@ class BaseBarPlotter(DataPlotter, ABC):
         )
         return ax
 
-    def _get_annotation_step(
-        self, mean: np.ndarray, sem: Optional[np.ndarray]
-    ) -> float:
+    def _get_annotation_step(self, mean: np.ndarray, sem: np.ndarray | None) -> float:
         bar_tops = self._get_bar_tops(mean, sem)
         lower = np.minimum(mean - self._get_bar_error(mean, sem), 0)
         upper = np.maximum(bar_tops, 0)
@@ -288,12 +287,12 @@ class BaseBarPlotter(DataPlotter, ABC):
     def _get_annotation_layout(
         self,
         mean: np.ndarray,
-        sem: Optional[np.ndarray],
-        zero_y_offset: Optional[float],
-        line_y_offset: Optional[float],
-        line_height: Optional[float],
-        text_height: Optional[float],
-        line_spacing: Optional[float],
+        sem: np.ndarray | None,
+        zero_y_offset: float | None,
+        line_y_offset: float | None,
+        line_height: float | None,
+        text_height: float | None,
+        line_spacing: float | None,
     ) -> AnnotationLayout:
         y_step = self._get_annotation_step(mean, sem)
         return AnnotationLayout(
@@ -309,10 +308,10 @@ class BaseBarPlotter(DataPlotter, ABC):
             line_spacing=line_spacing if line_spacing is not None else 0.05 * y_step,
         )
 
-    def _get_bar_error(self, mean: np.ndarray, sem: Optional[np.ndarray]) -> np.ndarray:
+    def _get_bar_error(self, mean: np.ndarray, sem: np.ndarray | None) -> np.ndarray:
         return np.zeros_like(mean, dtype=float) if sem is None else sem
 
-    def _get_bar_tops(self, mean: np.ndarray, sem: Optional[np.ndarray]) -> np.ndarray:
+    def _get_bar_tops(self, mean: np.ndarray, sem: np.ndarray | None) -> np.ndarray:
         return np.maximum(mean + self._get_bar_error(mean, sem), 0) + self.yoffset
 
     def _add_zero_annotation(
@@ -322,7 +321,7 @@ class BaseBarPlotter(DataPlotter, ABC):
         bar_top: float,
         layout: AnnotationLayout,
         ax: Axes,
-        fontsize: Optional[int],
+        fontsize: int | None,
     ) -> float:
         y = bar_top + layout.zero_y_offset
         self.add_pvalue_vs_zero(
@@ -344,7 +343,7 @@ class BaseBarPlotter(DataPlotter, ABC):
         ax: Axes,
         line_width: float,
         color: str,
-        fontsize: Optional[int],
+        fontsize: int | None,
     ) -> float:
         self._add_pvalue_comparison(
             pval=pval,
@@ -391,12 +390,12 @@ class BaseSingleBarPlotter(BaseBarPlotter, ABC):
 
     def _add_zero_pvalues(
         self,
-        pvals_vs_zero: Optional[Sequence[float] | dict[int, float]],
+        pvals_vs_zero: Sequence[float] | dict[int, float] | None,
         x_positions: np.ndarray,
         bar_tops: np.ndarray,
         layout: AnnotationLayout,
         ax: Axes,
-        fontsize: Optional[int],
+        fontsize: int | None,
         highest_annotation: float,
     ) -> float:
         if pvals_vs_zero is None:
@@ -423,14 +422,14 @@ class BaseSingleBarPlotter(BaseBarPlotter, ABC):
 
     def _add_pairwise_pvalues(
         self,
-        pairwise_pvals: Optional[Sequence[tuple[int, int, float]]],
+        pairwise_pvals: Sequence[tuple[int, int, float]] | None,
         x_positions: np.ndarray,
         bar_tops: np.ndarray,
         layout: AnnotationLayout,
         ax: Axes,
         line_width: float,
         color: str,
-        fontsize: Optional[int],
+        fontsize: int | None,
         highest_annotation: float,
     ) -> float:
         if pairwise_pvals is None:
@@ -467,16 +466,16 @@ class BaseSingleBarPlotter(BaseBarPlotter, ABC):
 
 
 class SingleBarPlotter(BaseSingleBarPlotter):
-    xtlabels: Optional[str | list[str]] = None
-    colors: Optional[list[str]] = None
+    xtlabels: str | list[str] | None = None
+    colors: list[str] | None = None
     bar_width: float = 0.75
     capsize: float = 2.0
     sample_axis: int = 1
     ignore_nan: bool = False
     legend: bool = False
-    series_labels: Optional[list[str]] = None
+    series_labels: list[str] | None = None
 
-    def plot(self, ax: Optional[Axes] = None) -> Axes:
+    def plot(self, ax: Axes | None = None) -> Axes:
         ax = super().plot(ax)
         mean, sem = self._get_bar_data()
         plot_bar(
@@ -497,17 +496,17 @@ class SingleBarPlotter(BaseSingleBarPlotter):
 
     def add_pvalues(
         self,
-        pvals_vs_zero: Optional[Sequence[float] | dict[int, float]] = None,
-        pairwise_pvals: Optional[Sequence[tuple[int, int, float]]] = None,
-        ax: Optional[Axes] = None,
-        zero_y_offset: Optional[float] = None,
-        line_y_offset: Optional[float] = None,
-        line_height: Optional[float] = None,
-        text_height: Optional[float] = None,
-        line_spacing: Optional[float] = None,
+        pvals_vs_zero: Sequence[float] | dict[int, float] | None = None,
+        pairwise_pvals: Sequence[tuple[int, int, float]] | None = None,
+        ax: Axes | None = None,
+        zero_y_offset: float | None = None,
+        line_y_offset: float | None = None,
+        line_height: float | None = None,
+        text_height: float | None = None,
+        line_spacing: float | None = None,
         line_width: float = 1.5,
         color: str = "k",
-        fontsize: Optional[int] = None,
+        fontsize: int | None = None,
     ) -> Axes:
         ax = ax if ax is not None else plt.gca()
         mean, sem = self._get_bar_data()
@@ -561,8 +560,8 @@ class SingleBarPlotter(BaseSingleBarPlotter):
 
 
 class SingleBoxPlotter(BaseSingleBarPlotter):
-    xtlabels: Optional[list[str]] = None
-    colors: Optional[list[str]] = None
+    xtlabels: list[str] | None = None
+    colors: list[str] | None = None
     box_width: float = 0.5
     edgecolor: str = "k"
     box_linewidth: float = 1.5
@@ -580,9 +579,9 @@ class SingleBoxPlotter(BaseSingleBarPlotter):
     subject_size: float = 10
     subject_jitter: float = 0.05
     legend: bool = False
-    series_labels: Optional[list[str]] = None
+    series_labels: list[str] | None = None
 
-    def plot(self, ax: Optional[Axes] = None) -> Axes:
+    def plot(self, ax: Axes | None = None) -> Axes:
         ax = super().plot(ax)
         box_data = self._get_box_data()
         plot_boxplot(
@@ -624,17 +623,17 @@ class SingleBoxPlotter(BaseSingleBarPlotter):
 
     def add_pvalues(
         self,
-        pvals_vs_zero: Optional[Sequence[float] | dict[int, float]] = None,
-        pairwise_pvals: Optional[Sequence[tuple[int, int, float]]] = None,
-        ax: Optional[Axes] = None,
-        zero_y_offset: Optional[float] = None,
-        line_y_offset: Optional[float] = None,
-        line_height: Optional[float] = None,
-        text_height: Optional[float] = None,
-        line_spacing: Optional[float] = None,
+        pvals_vs_zero: Sequence[float] | dict[int, float] | None = None,
+        pairwise_pvals: Sequence[tuple[int, int, float]] | None = None,
+        ax: Axes | None = None,
+        zero_y_offset: float | None = None,
+        line_y_offset: float | None = None,
+        line_height: float | None = None,
+        text_height: float | None = None,
+        line_spacing: float | None = None,
         line_width: float = 1.5,
         color: str = "k",
-        fontsize: Optional[int] = None,
+        fontsize: int | None = None,
     ) -> Axes:
         ax = ax if ax is not None else plt.gca()
         box_data = self._get_box_data()
@@ -681,11 +680,11 @@ class SingleBoxPlotter(BaseSingleBarPlotter):
 
 
 class GroupedBarplotter(BaseBarPlotter):
-    xtlabels: Optional[list[str]] = None
+    xtlabels: list[str] | None = None
     series_labels: list[str] = Field(default_factory=list)
-    n_groups: Optional[int] = None
-    colors: Optional[list[str]] = None
-    labels: Optional[list[str]] = None
+    n_groups: int | None = None
+    colors: list[str] | None = None
+    labels: list[str] | None = None
     bar_width: float = 1
     bar_gap: float = 0.25
     capsize: float = 2.0
@@ -694,7 +693,7 @@ class GroupedBarplotter(BaseBarPlotter):
     ignore_nan: bool = False
     group_gap: float = 1
 
-    def plot(self, ax: Optional[Axes] = None) -> Axes:
+    def plot(self, ax: Axes | None = None) -> Axes:
         ax = super().plot(ax)
         mean, sem = self._get_bar_data()
 
@@ -741,19 +740,18 @@ class GroupedBarplotter(BaseBarPlotter):
 
     def add_pvalues(
         self,
-        pvals_vs_zero: Optional[dict[tuple[int, int], float]] = None,
-        pairwise_pvals: Optional[
-            Sequence[tuple[tuple[int, int], tuple[int, int], float]]
-        ] = None,
-        ax: Optional[Axes] = None,
-        zero_y_offset: Optional[float] = None,
-        line_y_offset: Optional[float] = None,
-        line_height: Optional[float] = None,
-        text_height: Optional[float] = None,
-        line_spacing: Optional[float] = None,
+        pvals_vs_zero: dict[tuple[int, int], float] | None = None,
+        pairwise_pvals: Sequence[tuple[tuple[int, int], tuple[int, int], float]]
+        | None = None,
+        ax: Axes | None = None,
+        zero_y_offset: float | None = None,
+        line_y_offset: float | None = None,
+        line_height: float | None = None,
+        text_height: float | None = None,
+        line_spacing: float | None = None,
         line_width: float = 1.5,
         color: str = "k",
-        fontsize: Optional[int] = None,
+        fontsize: int | None = None,
     ) -> Axes:
         ax = ax if ax is not None else plt.gca()
         mean, sem = self._get_bar_data()
@@ -796,12 +794,12 @@ class GroupedBarplotter(BaseBarPlotter):
 
     def _add_zero_pvalues(
         self,
-        pvals_vs_zero: Optional[dict[tuple[int, int], float]],
+        pvals_vs_zero: dict[tuple[int, int], float] | None,
         positions: np.ndarray,
         bar_tops: np.ndarray,
         layout: AnnotationLayout,
         ax: Axes,
-        fontsize: Optional[int],
+        fontsize: int | None,
         highest_annotation: float,
     ) -> float:
         if pvals_vs_zero is None:
@@ -823,16 +821,14 @@ class GroupedBarplotter(BaseBarPlotter):
 
     def _add_pairwise_pvalues(
         self,
-        pairwise_pvals: Optional[
-            Sequence[tuple[tuple[int, int], tuple[int, int], float]]
-        ],
+        pairwise_pvals: Sequence[tuple[tuple[int, int], tuple[int, int], float]] | None,
         positions: np.ndarray,
         bar_tops: np.ndarray,
         layout: AnnotationLayout,
         ax: Axes,
         line_width: float,
         color: str,
-        fontsize: Optional[int],
+        fontsize: int | None,
         highest_annotation: float,
     ) -> float:
         if pairwise_pvals is None:
@@ -883,7 +879,7 @@ class GroupedBarplotter(BaseBarPlotter):
         if series_index < 0 or series_index >= shape[1]:
             raise IndexError(f"series index {series_index} is out of range")
 
-    def _get_bar_data(self) -> tuple[np.ndarray, Optional[np.ndarray]]:
+    def _get_bar_data(self) -> tuple[np.ndarray, np.ndarray | None]:
         if not self.data:
             raise ValueError("data list cannot be empty")
 
@@ -934,10 +930,10 @@ class GroupedBarplotter(BaseBarPlotter):
 class CorrelationPlotter(DataPlotter):
     scatter_kwargs: dict[str, Any] = {}
     regline_kwargs: dict[str, Any] = {}
-    _slope: Optional[float] = None
-    _intercept: Optional[float] = None
+    _slope: float | None = None
+    _intercept: float | None = None
 
-    def plot(self, ax: Optional[Axes] = None) -> Axes:
+    def plot(self, ax: Axes | None = None) -> Axes:
         ax = super().plot(ax)
 
         if len(self.data) != 2:

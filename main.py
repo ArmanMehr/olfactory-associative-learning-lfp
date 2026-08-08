@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Optional
 
 from analysis import (
     CorrelationAnalysis,
@@ -94,7 +93,7 @@ def run_pac_allchans(
     data_repo: DataRepository,
     config: PacConfig,
     route: str,
-    ignore_chans: list[tuple[int, int]] = [],
+    ignore_chans: list[tuple[int, int]] | None = None,
 ) -> None:
     prp_pop_data = data_repo.get_all_data(route=route)
     nch = prp_pop_data[0].metadata.nch
@@ -102,7 +101,7 @@ def run_pac_allchans(
     for ch1 in range(nch):
         for ch2 in range(nch):
             chans = (ch1, ch2)
-            if chans in ignore_chans:
+            if ignore_chans and chans in ignore_chans:
                 continue
             run_pac_by_chans(prp_pop_data, config, chans=chans, route=route)
 
@@ -118,7 +117,7 @@ def run_pac_comodulograms(
 
     route_path = Path(route)
     for tw in twins:
-        conf_temp = config.model_copy(update=dict(twin=tw))
+        conf_temp = config.model_copy(update={"twin": tw})
         route_new = str(route_path / default_configs.PAC_TWIN_ROUTE(tw))
         run_pac_by_chans(
             prp_pop_data=prp_pop_data,
@@ -155,8 +154,8 @@ def run_pac_full_allchans(
     route: str,
     config: PacConfig,
     tlim: tuple[float, float],
-    selected_chans: Optional[list[tuple[int, int]]] = None,
-    ignore_chans: Optional[list[tuple[int, int]]] = None,
+    selected_chans: list[tuple[int, int]] | None = None,
+    ignore_chans: list[tuple[int, int]] | None = None,
 ):
     for ch1 in range(3):
         for ch2 in range(3):
@@ -175,16 +174,16 @@ def run_pac_full_allchans(
 
 
 def run_td_analysis(
-    pac_base_path: Optional[str],
+    pac_base_path: str | None,
     route: str,
     chans: tuple[int, int],
     corr_analysis: CorrelationAnalysis,
     params_bounds: TemporalDifferenceParamsBound,
-    tlim: Optional[tuple[float, float]] = None,
+    tlim: tuple[float, float] | None = None,
     baseline_norm: bool = False,
     use_full_pac: bool = True,
-    fph_lim: Optional[tuple[float, float]] = None,
-    famp_lim: Optional[tuple[float, float]] = None,
+    fph_lim: tuple[float, float] | None = None,
+    famp_lim: tuple[float, float] | None = None,
 ) -> TemporalDifferenceAnalysisResult:
     pac_base_path = pac_base_path or default_configs.PAC_DATA_BASE_PATH
     pac_repo = PacRepository(base_path=pac_base_path)
@@ -224,7 +223,7 @@ if __name__ == "__main__":
     td_analysis_pac_path = "data/temp"
 
     # Preprocessing all raw data
-    prp_config = PreprocessConfig(fix_channels=True)
+    prp_config = PreprocessConfig(fix_channels=True, epoch_timewin=(-3, 8))
     run_preprocess(config=prp_config, route=route)
 
     # Get data repository

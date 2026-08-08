@@ -115,10 +115,12 @@ def plot_sup_fig_2(config: SupFigure2Config) -> Figure:
 
 
 def generate_sup_fig_2(
-    config: SupFigure2Config = SupFigure2Config(),
+    config: SupFigure2Config | None = None,
     open_in_system: bool = False,
     save: bool = True,
 ) -> Figure:
+    if config is None:
+        config = SupFigure2Config()
     fig = plot_sup_fig_2(config)
     if save:
         save_figure(

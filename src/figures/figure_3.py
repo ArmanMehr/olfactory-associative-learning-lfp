@@ -1,5 +1,6 @@
+from collections.abc import Sequence
 from logging import getLogger
-from typing import Literal, Optional, Sequence
+from typing import Literal
 
 import numpy as np
 from matplotlib.axes import Axes
@@ -190,8 +191,8 @@ def _intime_preprocessing_pipeline(
     include_moving_average: bool = False,
     include_time_lim: bool = True,
     include_baseline_norm: bool = True,
-) -> list[DataOperation]:
-    pipe: list[DataOperation] = []
+) -> list[DataOperation[PacModel]]:
+    pipe: list[DataOperation[PacModel]] = []
     if include_time_lim:
         pipe.append(LimitDataTime(time_limits=config.tlim_intime, axis=-1))
     if include_baseline_norm and config.baseline_norm:
@@ -268,7 +269,7 @@ def plot_pac_como_barplot_single(
     pac_diffs: list[PacPopulation],
     config: Figure3Config,
     correction_coef: int,
-    labels: Optional[list[str]] = None,
+    labels: list[str] | None = None,
 ) -> None:
     pac_bars_pop = [_get_pac_como_diff_bar(pd, config) for pd in pac_diffs]
     pac_bars_data = [p.data for p in pac_bars_pop]
@@ -297,9 +298,9 @@ def plot_pac_como_single(
     pac_diff: PacPopulation,
     config: Figure3Config,
     clim: tuple[float, float],
-    xlabel: Optional[str] = None,
-    ylabel: Optional[str] = None,
-    title: Optional[str] = None,
+    xlabel: str | None = None,
+    ylabel: str | None = None,
+    title: str | None = None,
 ) -> MeshPlotter:
     averged_como = pac_diff.data.mean(axis=0).T
     fph = pac_diff.pop_data[0].fph
@@ -347,7 +348,7 @@ def _compute_como_clim(
             data = d.data.mean(axis=0)
             vmin = min(vmin, data.min())
             vmax = max(vmax, data.max())
-    vmin = vmin if vmin >= 0 else 0
+    vmin = max(vmin, 0)
     return vmin, vmax
 
 
@@ -417,7 +418,7 @@ def _average_pac_over_filtered_trials(
 def _apply_operation_pac_in_time_window(
     pac: PopulationDynamicData[PacModel], time_window: TimeWindow, config: Figure3Config
 ) -> PopulationDynamicData[PacModel]:
-    pipe: list[DataOperation] = [LimitDataTime(time_limits=time_window)]
+    pipe: list[DataOperation[PacModel]] = [LimitDataTime(time_limits=time_window)]
 
     if config.across_twin_op == "avg":
         pipe.append(AverageOverAxis(axis=-1))
@@ -497,7 +498,7 @@ def _find_pac_peaks_allrats(
         raise ValueError("PAC data must be 1D in each subject.")
 
     widths = range(*config.peak_window_range)
-    peaks = np.zeros((pac_data.shape[0]))
+    peaks = np.zeros(pac_data.shape[0])
     for ri, pac_sub in enumerate(pac_data):
         peak_indices = np.array([], dtype=int)
         for width in reversed(widths):
@@ -523,7 +524,7 @@ def plot_pac_como(fig: Figure, gs: GridSpec, config: Figure3Config) -> None:
     vmin, vmax = _compute_como_clim(twin_diffs)
     correction_coef = len(twin_diffs) * len(twin_diffs[0])
 
-    spec_axes: list = []
+    spec_axes: list[Axes] = []
     bar_ax_list: list[Axes] = []
     plotter = MeshPlotter(data=[], xvec=np.array([]), yvec=np.array([]))
     for i, diffs in enumerate(twin_diffs):
@@ -795,7 +796,7 @@ def plot_pac_intime(fig: Figure, gs: GridSpec, config: Figure3Config):
                 time_window=_twin_to_miliseconds(config.twin_comp[half_idx]),
                 colors=config.colors[half_idx],
                 labels=list(trlab.appetite_labels),
-                legend=True if half_idx == 0 else False,
+                legend=half_idx == 0,
                 title=title,
             ).plot(ax)
 
@@ -833,10 +834,12 @@ def plot_pac_intime(fig: Figure, gs: GridSpec, config: Figure3Config):
 
 
 def generate_figure_3(
-    config: Figure3Config = Figure3Config(),
+    config: Figure3Config | None = None,
     open_in_system: bool = False,
     save: bool = True,
 ) -> Figure:
+    if config is None:
+        config = Figure3Config()
     fig, gs = make_figure(
         grid_dimensions=config.grid_dimensions, fig_grid_coeff=config.fig_grid_coeff
     )

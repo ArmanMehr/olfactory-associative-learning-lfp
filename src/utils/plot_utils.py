@@ -1,8 +1,9 @@
 import os
 import platform
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Literal, Optional, Sequence, cast
+from typing import Any, Literal, cast
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -20,10 +21,10 @@ def plot_shady(
     y_center: np.ndarray,
     y_error: np.ndarray,
     line_width: float = 2,
-    color: Optional[str] = None,
+    color: str | None = None,
     fill_alpha: float = 0.3,
     label: str | None = None,
-    ax: Optional[Axes] = None,
+    ax: Axes | None = None,
 ) -> None:
     ax = plt.gca() if ax is None else ax
     lower_bound = np.subtract(y_center, y_error)
@@ -38,7 +39,7 @@ def plot_shady(
         ax.fill_between(x, lower_bound, upper_bound, alpha=fill_alpha)
 
 
-def plot_tpoint_dashed_line(x: float, ax: Optional[Axes] = None) -> Axes:
+def plot_tpoint_dashed_line(x: float, ax: Axes | None = None) -> Axes:
     ax = plt.gca() if ax is None else ax
     ax.axvline(
         x, linestyle="--", lw=CONFIGS.DASHEDLINE_LW, color=CONFIGS.DASHEDLINE_COLOR
@@ -47,7 +48,7 @@ def plot_tpoint_dashed_line(x: float, ax: Optional[Axes] = None) -> Axes:
 
 
 def plot_stim_onset(
-    ax: Optional[Axes] = None,
+    ax: Axes | None = None,
     lw: float = CONFIGS.STIM_ONSET_LW,
     color: str = CONFIGS.STIM_ONSET_COLOR,
 ) -> Axes:
@@ -56,7 +57,7 @@ def plot_stim_onset(
     return ax
 
 
-def plot_highlight_intime(twin: tuple[float, float], ax: Optional[Axes] = None) -> Axes:
+def plot_highlight_intime(twin: tuple[float, float], ax: Axes | None = None) -> Axes:
     ax = plt.gca() if ax is None else ax
     x0, x1 = sorted(twin)
 
@@ -82,8 +83,8 @@ def plot_mesh_colorbar(
     location: str = "right",
     shrink: float = 1,
     pad: float = 0,
-    ticks_pos: Optional[Literal["left", "right"]] = None,
-    label: Optional[str] = None,
+    ticks_pos: Literal["left", "right"] | None = None,
+    label: str | None = None,
     label_loc: str = "center",
     **kwargs,
 ) -> tuple[Figure, Axes | np.ndarray]:
@@ -124,16 +125,16 @@ def plot_mesh_colorbar(
 
 def plot_bar(
     data: np.ndarray,
-    yerr: Optional[np.ndarray],
-    x: Optional[np.ndarray] = None,
+    yerr: np.ndarray | None,
+    x: np.ndarray | None = None,
     columns_offset: float = 0,
-    xtlabels: Optional[str | Sequence[str]] = None,
-    ylabel: Optional[str] = None,
+    xtlabels: str | Sequence[str] | None = None,
+    ylabel: str | None = None,
     bar_width: float = 0.75,
-    colors: Optional[list[str]] = None,
-    labels: Optional[list[str]] = None,
+    colors: list[str] | None = None,
+    labels: list[str] | None = None,
     capsize: float = 2.0,
-    ax: Optional[Axes] = None,
+    ax: Axes | None = None,
 ) -> Axes:
     ax = plt.gca() if ax is None else ax
     ax.spines[["right", "top"]].set_visible(False)
@@ -172,8 +173,8 @@ def put_text(
     x: float,
     y: float,
     text: str,
-    fontsize: Optional[int] = None,
-    ax: Optional[Axes] = None,
+    fontsize: int | None = None,
+    ax: Axes | None = None,
 ):
     ax = plt.gca() if ax is None else ax
     ax.text(x, y, text, horizontalalignment="center", fontsize=fontsize)
@@ -188,8 +189,8 @@ def add_significance_line(
     label: str,
     line_width: float = 1.5,
     color: str = "k",
-    font_size: Optional[float] = None,
-    ax: Optional[Axes] = None,
+    font_size: float | None = None,
+    ax: Axes | None = None,
 ) -> None:
     if ax is None:
         ax = plt.gca()
@@ -236,11 +237,15 @@ def add_significance_line(
 def plot_correlation(
     x_data: np.ndarray,
     y_data: np.ndarray,
-    ax: Optional[Axes] = None,
-    scatter_kwargs: dict[str, Any] = {},
-    regline_kwargs: dict[str, Any] = {},
+    ax: Axes | None = None,
+    scatter_kwargs: dict[str, Any] | None = None,
+    regline_kwargs: dict[str, Any] | None = None,
 ) -> tuple[Axes, tuple[float, float]]:
 
+    if scatter_kwargs is None:
+        scatter_kwargs = {}
+    if regline_kwargs is None:
+        regline_kwargs = {}
     if not isinstance(x_data, np.ndarray) or not isinstance(y_data, np.ndarray):
         raise TypeError("x_data and y_data must be numpy arrays")
     if x_data.ndim != 1 or y_data.ndim != 1:
@@ -279,9 +284,9 @@ def plot_correlation(
 
 def plot_boxplot(
     data: list[np.ndarray],
-    positions: Optional[np.ndarray] = None,
+    positions: np.ndarray | None = None,
     box_width: float = 0.5,
-    colors: Optional[list[str]] = None,
+    colors: list[str] | None = None,
     edgecolor: str = "k",
     box_linewidth: float = 1.5,
     median_linewidth: float = 2,
@@ -297,9 +302,9 @@ def plot_boxplot(
     subject_alpha: float = 0.5,
     subject_size: float = 3,
     subject_jitter: float = 0.05,
-    xtlabels: Optional[list[str]] = None,
-    ylabel: Optional[str] = None,
-    ax: Optional[Axes] = None,
+    xtlabels: list[str] | None = None,
+    ylabel: str | None = None,
+    ax: Axes | None = None,
 ) -> Axes:
     ax = plt.gca() if ax is None else ax
     ax.spines[["right", "top"]].set_visible(False)
@@ -319,13 +324,13 @@ def plot_boxplot(
         zorder=1,
         patch_artist=True,
         showmeans=showmeans,
-        meanprops=dict(
-            marker=mean_marker,
-            markerfacecolor=mean_color,
-            markeredgecolor=mean_color,
-            markersize=mean_size,
-            zorder=4,
-        ),
+        meanprops={
+            "marker": mean_marker,
+            "markerfacecolor": mean_color,
+            "markeredgecolor": mean_color,
+            "markersize": mean_size,
+            "zorder": 4,
+        },
     )
 
     for i, box in enumerate(bp["boxes"]):
@@ -369,8 +374,8 @@ def plot_boxplot(
 def save_figure(
     fig: Figure,
     figure_name: str = "figure",
-    base_path: Path | str = get_configs().FIGURES_BASE_PATH,
-    dpi: Optional[int] = None,
+    base_path: Path | str = CONFIGS.FIGURES_BASE_PATH,
+    dpi: int | None = None,
     open_in_system: bool = False,
 ) -> None:
     save_path = Path(base_path)

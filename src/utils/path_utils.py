@@ -68,7 +68,7 @@ def get_dir_list(
 
     Raises:
     FileNotFoundError: If the path does not exist or is not a directory.
-    ValueError: If the provided path is not a string.
+    TypeError: If the provided path is not a string.
 
     Example:
     >>> get_dir_list('/path/to/directory', 'data_')
@@ -77,7 +77,7 @@ def get_dir_list(
     ['/path/to/directory/data_2023', '/path/to/directory/backup']
     """
     if not isinstance(path, str):
-        raise ValueError("Path must be a string")
+        raise TypeError("Path must be a string")
 
     if not os.path.exists(path) or not os.path.isdir(path):
         raise FileNotFoundError(f"Path '{path}' does not exist or is not a directory")

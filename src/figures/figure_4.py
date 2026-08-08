@@ -246,7 +246,7 @@ def plot_pac_intime(fig: Figure, gs: GridSpec, config: Figure4Config):
                 time_window=_twin_to_miliseconds(config.twin_comp[half_idx]),
                 colors=config.colors[half_idx],
                 labels=list(trlab.appetite_labels),
-                legend=True if half_idx == 0 else False,
+                legend=half_idx == 0,
                 title=title,
             )
             plotter.plot(ax)
@@ -285,10 +285,12 @@ def plot_pac_intime(fig: Figure, gs: GridSpec, config: Figure4Config):
 
 
 def generate_figure_4(
-    config: Figure4Config = Figure4Config(),
+    config: Figure4Config | None = None,
     open_in_system: bool = False,
     save: bool = True,
 ) -> Figure:
+    if config is None:
+        config = Figure4Config()
     fig, gs = make_figure(
         grid_dimensions=config.grid_dimensions, fig_grid_coeff=config.fig_grid_coeff
     )

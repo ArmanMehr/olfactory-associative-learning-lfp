@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from logging import getLogger
 from pathlib import Path
-from typing import Generic, Literal, Optional, Sequence, TypeVar
+from typing import Literal, TypeVar
 
 import numpy as np
 
@@ -17,19 +18,24 @@ from base import (
 from behavioral import BehavioralData
 from configs import get_configs
 from features.pac import PacModel
+from features.psd import PsdData
 from features.tfd import SpectrogramData
 from preprocess import get_bad_epochs
 from utils.calc_utils import moving_average
 from utils.slice_utils import average_at_range, limit_array
+
+BADEPOCHS_BASE_PATH = get_configs().BADEPOCHS_BASE_PATH
+RATS_SAVEDATA_PREFIX = get_configs().RATS_SAVEDATA_PREFIX
 
 logger = getLogger(__name__)
 
 
 T = TypeVar("T", bound=DataModelBase)
 TT = TypeVar("TT", bound=DynamicDataModelBase)
+FreqDataModel = TypeVar("FreqDataModel", SpectrogramData, PsdData)
 
 
-class DataOperation(ABC, Generic[T]):
+class DataOperation[T](ABC):
     @abstractmethod
     def apply(self, data_model: T) -> T:
         raise NotImplementedError
@@ -40,7 +46,6 @@ def _validate_trial_axis(data_model: DataModelBase, axis: int) -> None:
         raise ValueError(
             f"Data model size along axis {axis} is not equal to provided etags size."
         )
-    return
 
 
 def _get_trials_idx(
@@ -65,7 +70,7 @@ def filter_tags(
 def merge_tags(tags: EpochTags, new_tags: EpochTags) -> EpochTags:
     tags_dict = tags.model_dump()
     new_tags_dict = new_tags.model_dump()
-    for key in tags_dict.keys():
+    for key in tags_dict:
         tags_dict[key] = np.concatenate((tags_dict[key], new_tags_dict[key]))
     return EpochTags.model_validate(tags_dict)
 
@@ -98,12 +103,14 @@ class FilterDataByTrials(DataOperation[T]):
 
 
 class LimitDataTime(DataOperation[TT]):
-    def __init__(self, time_limits: tuple[float, float], axis: int = -1) -> None:
+    def __init__(self, time_limits: tuple[float, float] | None, axis: int = -1) -> None:
         self.time_limits = time_limits
         self.axis = axis
 
     def apply(self, data_model: TT) -> TT:
         logger.debug(f"Limiting data time to {self.time_limits}")
+        if self.time_limits is None:
+            return data_model
         data_model_new: TT = data_model.model_copy(deep=True)
         data_model_new.data, data_model_new.time = limit_array(
             data_model_new.data,
@@ -114,7 +121,7 @@ class LimitDataTime(DataOperation[TT]):
         return data_model_new
 
 
-class LimitSpectrogramFreq(DataOperation[SpectrogramData]):
+class LimitFreq(DataOperation[FreqDataModel]):
     def __init__(
         self, freq_limits: tuple[float, float], axis: int = -2, keepdims: bool = False
     ) -> None:
@@ -122,25 +129,25 @@ class LimitSpectrogramFreq(DataOperation[SpectrogramData]):
         self.axis = axis
         self.keepdims = keepdims
 
-    def apply(self, data_model: SpectrogramData) -> SpectrogramData:
-        logger.debug(f"Limiting spectrogram data time to {self.freq_limits}")
+    def apply(self, data_model: FreqDataModel) -> FreqDataModel:
+        logger.debug(f"Limiting frequency data to {self.freq_limits}")
         self._validate_freq_length(data_model)
 
-        spow_new: SpectrogramData = data_model.model_copy(deep=True)
-        spow_new.data, spow_new.freqs = limit_array(
-            spow_new.data,
-            spow_new.freqs,
+        freq_data_new: FreqDataModel = data_model.model_copy(deep=True)
+        freq_data_new.data, freq_data_new.freqs = limit_array(
+            freq_data_new.data,
+            freq_data_new.freqs,
             self.freq_limits,
             axis=self.axis,
         )
 
         if not self.keepdims:
-            spow_new.data = spow_new.data.squeeze()
+            freq_data_new.data = freq_data_new.data.squeeze()
 
-        return spow_new
+        return freq_data_new
 
-    def _validate_freq_length(self, spow: SpectrogramData) -> None:
-        if spow.data.shape[self.axis] != spow.freqs.shape[0]:
+    def _validate_freq_length(self, freq_data: FreqDataModel) -> None:
+        if freq_data.data.shape[self.axis] != freq_data.freqs.shape[0]:
             raise ValueError(
                 "The selected axis in data doesn't have same length "
                 "with the frequency vector."
@@ -150,8 +157,8 @@ class LimitSpectrogramFreq(DataOperation[SpectrogramData]):
 class LimitPacFreq(DataOperation[PacModel]):
     def __init__(
         self,
-        fph: tuple[Optional[float], Optional[float]] | None = None,
-        famp: tuple[Optional[float], Optional[float]] | None = None,
+        fph: tuple[float | None, float | None] | None = None,
+        famp: tuple[float | None, float | None] | None = None,
         axis_fph: int = 1,
         axis_famp: int = 2,
         replace: bool = True,
@@ -183,7 +190,7 @@ class LimitPacFreq(DataOperation[PacModel]):
     def _apply_limits(
         self,
         pac: PacModel,
-        limits: tuple[Optional[float], Optional[float]] | None,
+        limits: tuple[float | None, float | None] | None,
         freq_attr: str,
         axis: int,
     ) -> None:
@@ -201,7 +208,7 @@ class LimitPacFreq(DataOperation[PacModel]):
 
 class BaselineNormalize(DataOperation[TT]):
     def __init__(
-        self, time_lim: Optional[tuple[float, float]] = None, axis: int = -1
+        self, time_lim: tuple[float, float] | None = None, axis: int = -1
     ) -> None:
         self.time_lim = time_lim
         self.axis = axis
@@ -270,7 +277,7 @@ class MaximumOverAxis(DataOperation[T]):
     def apply(self, data_model: T) -> T:
         data_model_new = data_model.model_copy(deep=True)
 
-        max_operator = np.nanmax if self.ignore_nan else np.nanmax
+        max_operator = np.max if self.ignore_nan else np.nanmax
         max_data = max_operator(
             data_model_new.data, axis=self.axis, keepdims=self.keepdims
         )
@@ -295,7 +302,7 @@ class GetDifferenceData(DataOperation[T]):
         try:
             data_model_new.data -= self.data_model_subtr.data
             return data_model_new
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - wrap any subtraction failure as ValueError
             raise ValueError(f"Unable to subtract data: {e}")
 
 
@@ -444,11 +451,11 @@ class BinarizeBehavioralData(DataOperation[BehavioralData]):
         return beh_data_new
 
 
-def remove_bad_epochs_in_population(
+def remove_bad_epochs_in_population[T: DataModelBase, TT: DynamicDataModelBase](
     pop_data: PopulationData[T] | PopulationDynamicData[TT],
     axis: int = 0,
-    bad_epochs_main_path: str | Path = get_configs().BADEPOCHS_BASE_PATH,
-    bad_epochs_dir_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
+    bad_epochs_main_path: str | Path = BADEPOCHS_BASE_PATH,
+    bad_epochs_dir_prefix: str = RATS_SAVEDATA_PREFIX,
 ) -> None:
     bad_epochs: dict[int, list[int]] = get_bad_epochs(
         bad_epochs_main_path, bad_epochs_dir_prefix
@@ -458,7 +465,7 @@ def remove_bad_epochs_in_population(
         if not hasattr(subject_data, "metadata"):
             raise ValueError("Subject data doesn't have metadata attribute.")
 
-        subject_metadata: SubjectMetadata = getattr(subject_data, "metadata")
+        subject_metadata: SubjectMetadata = subject_data.metadata
         if subject_metadata.ratnum is None:
             raise ValueError("Subject metadata doesn't have ratnum.")
 

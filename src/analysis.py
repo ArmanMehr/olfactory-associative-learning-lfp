@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from functools import partial
 from logging import getLogger
 from pathlib import Path
-from typing import Any, Generic, Literal, Optional, Sequence, TypeVar, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 from pydantic import BaseModel, Field, field_validator
@@ -83,10 +84,7 @@ def my_pearsonr(x: np.ndarray, y: np.ndarray) -> float:
     return float(numerator / denominator)
 
 
-T = TypeVar("T")
-
-
-class Analysis(BaseModel, ABC, Generic[T]):
+class Analysis[T](BaseModel, ABC):
     model_config = {"arbitrary_types_allowed": True}
 
     alternative: Alternative = "two-sided"
@@ -96,7 +94,7 @@ class Analysis(BaseModel, ABC, Generic[T]):
         raise NotImplementedError
 
 
-class TrialsBasedAnalysis(Analysis[T], ABC):
+class TrialsBasedAnalysis[T](Analysis[T], ABC):
     comparisons: list[TrialsFilter]
     stat_test: StatTest = "ttest"
     ignore_nan: bool = False
@@ -570,11 +568,11 @@ def run_td_analysis_for_population(
     pac_pop: PopulationDynamicData[PacModel],
     corr_analysis: CorrelationAnalysis,
     params_bounds: TemporalDifferenceParamsBound,
-    tlim: Optional[tuple[float, float]] = None,
+    tlim: tuple[float, float] | None = None,
     baseline_norm: bool = False,
     use_full_pac: bool = True,
-    fph_lim: Optional[tuple[float, float]] = None,
-    famp_lim: Optional[tuple[float, float]] = None,
+    fph_lim: tuple[float, float] | None = None,
+    famp_lim: tuple[float, float] | None = None,
 ) -> TemporalDifferenceAnalysisResult:
     save_path = get_configs().TD_ANALYSIS_SAVE_PATH
     config = {

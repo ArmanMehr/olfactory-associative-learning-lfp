@@ -1,8 +1,8 @@
 import ast
+from collections.abc import Sequence
 from fractions import Fraction
 from logging import getLogger
 from pathlib import Path
-from typing import Optional, Sequence
 
 import numpy as np
 import scipy as sp
@@ -13,6 +13,9 @@ from configs import get_configs
 from read import RawData, get_dir_list, read_blocks_data, save_pickle
 from utils.file_utils import save_json
 from utils.str_utils import find_num_after_str
+
+PRP_DATA_BASE_PATH = get_configs().PRP_DATA_BASE_PATH
+RATS_SAVEDATA_PREFIX = get_configs().RATS_SAVEDATA_PREFIX
 
 logger = getLogger(__name__)
 
@@ -52,7 +55,7 @@ def signal_filter(
     data: np.ndarray,
     sample_rate: float,
     filter_order: int,
-    freq_range: tuple[Optional[float], Optional[float]],
+    freq_range: tuple[float | None, float | None],
     band_stop: bool = False,
     axis: int = -1,
 ) -> np.ndarray:
@@ -318,9 +321,11 @@ def remove_bad_epochs(
 
 
 def preprocess(
-    raw_data: RawData, config: PreprocessConfig = PreprocessConfig()
+    raw_data: RawData, config: PreprocessConfig | None = None
 ) -> PreprocessedData:
     """Run complete preprocessing pipeline."""
+    if config is None:
+        config = PreprocessConfig()
     raw_data_new = raw_data.model_copy(deep=True)
 
     if config.fix_channels:
@@ -380,7 +385,7 @@ def preprocess(
 
 def get_bad_epochs(
     bad_epochs_main_path: str | Path | None = None,
-    bad_epochs_dir_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
+    bad_epochs_dir_prefix: str = RATS_SAVEDATA_PREFIX,
 ) -> dict[int, list[int]]:
     bad_epochs_main_path = (
         Path(bad_epochs_main_path) if bad_epochs_main_path is not None else None
@@ -411,9 +416,9 @@ def get_bad_epochs(
                 bad_epochs[ratnum] = []
                 continue
             bad_epochs[ratnum] = content
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - skip files that fail to parse
             logger.warning(
-                f"Couldn't extract bad epochs from this file: {str(file)}: {e}"
+                f"Couldn't extract bad epochs from this file: {file!s}: {e}"
             )
     return bad_epochs
 
@@ -421,10 +426,10 @@ def get_bad_epochs(
 def preprocess_all_data(
     main_path: str | Path,
     config: PreprocessConfig,
-    destination_path: str | Path = get_configs().PRP_DATA_BASE_PATH,
+    destination_path: str | Path = PRP_DATA_BASE_PATH,
     bad_epochs_main_path: str | Path | None = None,
-    data_dir_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
-    bad_epochs_dir_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
+    data_dir_prefix: str = RATS_SAVEDATA_PREFIX,
+    bad_epochs_dir_prefix: str = RATS_SAVEDATA_PREFIX,
 ) -> None:
     main_path = str(main_path)
     destination_path = Path(destination_path)
@@ -438,7 +443,7 @@ def preprocess_all_data(
 
         try:
             channels = get_configs().CHANNELS_NAME
-        except Exception:
+        except Exception:  # noqa: BLE001 - fall back to default channels on config error
             channels = None
         raw_data = read_blocks_data(rdir, ratnum=ratnum, channels=channels)
 
@@ -449,6 +454,6 @@ def preprocess_all_data(
         save_pickle(prp_data.model_dump(), save_path=save_path)
 
     save_json(
-        config.model_copy(update=dict(bad_epochs=[])).model_dump(),
+        config.model_copy(update={"bad_epochs": []}).model_dump(),
         destination_path / get_configs().CONFIG_FILENAME,
     )

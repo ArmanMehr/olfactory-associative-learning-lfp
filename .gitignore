@@ -18,6 +18,7 @@ data/
 
 # Others
 .vscode
+.ruff_cache
 logs
 playground/
 uv.lock

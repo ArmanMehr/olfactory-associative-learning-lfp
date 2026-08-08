@@ -3,8 +3,9 @@ from __future__ import annotations
 import logging
 import re
 from collections import defaultdict
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional, Sequence
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -39,6 +40,10 @@ BEHAVIORAL_LABEL_TAGS = {
 SUBJECT_LABELLERS = {1: 4, 2: 2, 3: 6, 4: 6, 5: 7, 6: 6, 7: 7}
 EXCLUDING_RATS: list[int] = []
 
+BEH_RAW_DATA_BASE_PATH = get_configs().BEH_RAW_DATA_BASE_PATH
+BEH_PRP_DATA_BASE_PATH = get_configs().BEH_PRP_DATA_BASE_PATH
+RATS_SAVEDATA_PREFIX = get_configs().RATS_SAVEDATA_PREFIX
+
 
 class BehavioralRawData(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
@@ -57,7 +62,7 @@ class BehavioralData(DynamicDataModelBase):
 
 
 class BehavioralDataPreprocessConfig(BaseModel):
-    time_limits: Optional[tuple[float, float]] = (-5, 36)
+    time_limits: tuple[float, float] | None = (-5, 36)
 
 
 def get_rat_num(path: str | Path) -> list[int]:
@@ -205,7 +210,7 @@ def read_delays_data(delays_data_path: str | Path, ratnum: int) -> np.ndarray:
     """Read per-block delays from CSV for a given rat, sorted by block number."""
     df = pd.read_csv(delays_data_path)
     rat_df = df[df["Rat"] == ratnum].sort_values("Block")
-    return rat_df["Delay(s)"].to_numpy(dtype=np.float32)
+    return rat_df["Delay(s)"].to_numpy(dtype=np.float32)  # type: ignore
 
 
 def _get_nblocks(beh_raw_data: BehavioralRawData, lfp_data: PreprocessedData) -> int:
@@ -301,7 +306,7 @@ def _sample_behavior_epoch(
     try:
         valid = (sample_idx >= 0) & (sample_idx < len(block_tags))
         epoch[valid] = block_tags[sample_idx[valid]]
-    except Exception:
+    except Exception:  # noqa: BLE001 - NaN epochs fall back to NaN-filled vector
         epoch = np.full(len(epoch_time), np.nan, dtype=np.float32)
 
     return epoch
@@ -340,9 +345,11 @@ def create_behavioral_data_model(
     route: str = ".",
     delay: Sequence[float] | np.ndarray | None = None,
     frame_rate: float = VIDEO_FRAME_RATE,
-    config: BehavioralDataPreprocessConfig = BehavioralDataPreprocessConfig(),
+    config: BehavioralDataPreprocessConfig | None = None,
 ) -> BehavioralData:
     """Create epoch-aligned behavioral data using LFP block-relative epoch tags."""
+    if config is None:
+        config = BehavioralDataPreprocessConfig()
     lfp_data = lfp_repository.get_single_data(beh_raw_data.ratnum, route=route)
     nblocks = _get_nblocks(beh_raw_data, lfp_data)
     delay_arr = _normalize_delay(delay, nblocks)
@@ -390,7 +397,7 @@ def create_behavioral_data_model(
     #             ax[block_num].set_ylabel(f"block {block_num + 1}")
     #             ax[block_num].autoscale(tight=True, axis="x")
     #     fig.suptitle(f"Labeller-Rat: {labeller}-{ratnum}")
-    #     plt.savefig("figures/behavioral_test/person_1.png", dpi=300)
+    #     # plt.savefig("figures/behavioral_test/person_1.png", dpi=300)
     #     plt.show()
 
     # if beh_raw_data.labeller == 4 and beh_raw_data.ratnum == 1:
@@ -643,14 +650,16 @@ def merge_behavioral_data_models_by_rat(
 
 def preprocess_behavioral_data(
     prp_repo: DataRepository,
-    config: BehavioralDataPreprocessConfig = BehavioralDataPreprocessConfig(),
-    raw_data_base_path: str = get_configs().BEH_RAW_DATA_BASE_PATH,
-    delays_data_path: Optional[str] = DELAYS_PATH,
-    destination_path: Optional[str] = get_configs().BEH_PRP_DATA_BASE_PATH,
-    data_prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
+    config: BehavioralDataPreprocessConfig | None = None,
+    raw_data_base_path: str = BEH_RAW_DATA_BASE_PATH,
+    delays_data_path: str | None = DELAYS_PATH,
+    destination_path: str | None = BEH_PRP_DATA_BASE_PATH,
+    data_prefix: str = RATS_SAVEDATA_PREFIX,
     prp_route: str = ".",
 ) -> None:
     logger.debug("Loading and preprocessing raw behavioral data.")
+    if config is None:
+        config = BehavioralDataPreprocessConfig()
 
     beh_raw_list = get_behavioral_data(base_path=raw_data_base_path)
     if not beh_raw_list:
@@ -670,6 +679,7 @@ def preprocess_behavioral_data(
             if delays_data_path is not None
             else np.zeros(prp_data.metadata.nblocks, dtype=np.float32)
         )
+        delay -= 1
 
         beh_data.append(
             create_behavioral_data_model(
@@ -689,11 +699,8 @@ def preprocess_behavioral_data(
         save_path = Path(destination_path) / f"{data_prefix}{ratnum}.pkl"
         save_pickle(bdat, save_path)
 
-        config_json = (
-            getattr(bdat, "prp_config")
-            .model_copy(update=dict(bad_epochs=[]))
-            .model_dump()
-        )
+        assert bdat.prp_config is not None
+        config_json = bdat.prp_config.model_copy(update={"bad_epochs": []}).model_dump()
         config_json["beh_prp_config"] = config.model_dump()
         save_json(
             config_json,

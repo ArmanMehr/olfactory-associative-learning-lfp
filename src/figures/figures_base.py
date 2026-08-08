@@ -1,7 +1,7 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Optional, TypeVar
 
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
@@ -9,23 +9,31 @@ from matplotlib.gridspec import GridSpec
 
 from analysis import TemporalDifferenceAnalysisResult
 from base import PopulationData, PopulationDynamicData, TrialsFilter
+from behavioral import BehavioralData
 from configs import get_configs
 from features.pac import PacModel
 from features.tfd import SpectrogramData
 from operations import (
     AverageOverAxis,
     BaselineNormalize,
+    BinarizeBehavioralData,
     DataOperation,
     FilterDataByTrials,
     GetDifferenceData,
     LimitDataTime,
+    LimitFreq,
     LimitPacFreq,
-    LimitSpectrogramFreq,
     TakeInAxis,
     TakeNearestTime,
+    remove_bad_epochs_in_population,
 )
 from preprocess import PreprocessedData
-from repository import DataRepository, PacRepository, SpectrogramRepository
+from repository import (
+    BehavioralDataRepository,
+    DataRepository,
+    PacRepository,
+    SpectrogramRepository,
+)
 from utils.file_utils import read_pickle
 
 
@@ -44,7 +52,7 @@ class TrialLabels:
     appetite_labels = (r"$\mathrm{S+}$", r"$\mathrm{S-}$")
     appetite_tags = (20, 40)
 
-    def get_filters(self, half: Optional[int] = None, appetite: Optional[int] = None):
+    def get_filters(self, half: int | None = None, appetite: int | None = None):
 
         if half is not None:
             htags = self.half_tags[half]
@@ -91,6 +99,37 @@ def get_prp_data(base_path: str, route: str) -> PopulationDynamicData[Preprocess
     return repo.get_all_data(route=route)
 
 
+def get_preprocessed_beh_data(
+    beh_repo: BehavioralDataRepository,
+    ratnums: Sequence[int] | None,
+    time_limits: tuple[float, float] | None,
+    target_beh_tags: Sequence[int],
+    remove_badepochs: bool,
+    baseline_normalize: bool,
+) -> PopulationDynamicData[BehavioralData]:
+    if ratnums is not None:
+        beh_data = beh_repo.get_multiple_data(ratnums=ratnums)
+    else:
+        beh_data = beh_repo.get_all_data()
+
+    beh_data = beh_data.apply_operation(TakeInAxis(indices=[0], axis=1))
+
+    if remove_badepochs:
+        remove_bad_epochs_in_population(beh_data, axis=0)
+
+    if time_limits is not None:
+        beh_data = beh_data.apply_operation(LimitDataTime(time_limits=time_limits))
+
+    beh_data = beh_data.apply_operation(
+        BinarizeBehavioralData(tags_to_one=target_beh_tags)
+    )
+
+    if baseline_normalize:
+        beh_data = beh_data.apply_operation(BaselineNormalize(time_lim=(-0.5, -0.25)))
+
+    return beh_data
+
+
 @cache
 def get_tf_spectrogram(
     base_path: str, route: str
@@ -101,9 +140,9 @@ def get_tf_spectrogram(
 
 def preprocess_spectrogeam(
     spow: PopulationDynamicData[SpectrogramData],
-    channel: Optional[int],
-    tlim: Optional[tuple[float, float]],
-    flim: Optional[tuple[float, float]],
+    channel: int | None,
+    tlim: tuple[float, float] | None,
+    flim: tuple[float, float] | None,
     baseline_norm: bool,
     average_over_freqs: bool = False,
 ):
@@ -115,7 +154,7 @@ def preprocess_spectrogeam(
     if baseline_norm:
         pipeline.append(BaselineNormalize(axis=-1))
     if flim:
-        pipeline.append(LimitSpectrogramFreq(flim, axis=-2))
+        pipeline.append(LimitFreq(flim, axis=-2))
     if average_over_freqs:
         pipeline.append(AverageOverAxis(axis=-2))
     return spow.apply_operations_pipeline(pipeline)
@@ -154,13 +193,13 @@ def get_pac_full_by_chan_time(
     chans: tuple[int, int],
     tpoint: float,
     baseline_norm: bool = False,
-    tlim_baseline: Optional[tuple[float, float]] = None,
+    tlim_baseline: tuple[float, float] | None = None,
 ) -> PopulationDynamicData[PacModel]:
     chans_route = get_configs().PAC_CHANS_ROUTE(chans)
     route = str(Path(route) / "full" / chans_route)
     pac = get_pac_dynamic(base_path=base_path, route=route)
 
-    pipe: list[DataOperation] = []
+    pipe: list[DataOperation[PacModel]] = []
     if baseline_norm:
         pipe.append(BaselineNormalize(time_lim=tlim_baseline))
     pipe.append(TakeNearestTime(tpoint))
@@ -172,16 +211,16 @@ def get_pac_full_by_chans_freqs_intime(
     base_path: str,
     route: str,
     chans: tuple[int, int],
-    fph_lim: Optional[tuple[float, float]] = None,
-    famp_lim: Optional[tuple[float, float]] = None,
+    fph_lim: tuple[float, float] | None = None,
+    famp_lim: tuple[float, float] | None = None,
     baseline_norm: bool = False,
-    tlim_baseline: Optional[tuple[float, float]] = None,
+    tlim_baseline: tuple[float, float] | None = None,
 ) -> PopulationDynamicData[PacModel]:
     chans_route = get_configs().PAC_CHANS_ROUTE(chans)
     route = str(Path(route) / "full" / chans_route)
     pac = get_pac_dynamic(base_path=base_path, route=route)
 
-    pipe: list[DataOperation] = []
+    pipe: list[DataOperation[PacModel]] = []
     if baseline_norm:
         pipe.append(BaselineNormalize(time_lim=tlim_baseline))
     pipe.extend(
@@ -202,14 +241,9 @@ def get_pac_intime_by_chans(
     return get_pac_dynamic(base_path=base_path, route=route)
 
 
-T = TypeVar(
-    "T",
-    PopulationData[PacModel],
-    PopulationDynamicData[PacModel],
-)
-
-
-def get_differential_averaged_pac(
+def get_differential_averaged_pac[
+    T: (PopulationData[PacModel], PopulationDynamicData[PacModel])
+](
     pac: T,
     filters1: TrialsFilter,
     filters2: TrialsFilter,

@@ -1,8 +1,9 @@
+from collections.abc import Sequence
 from logging import getLogger
-from typing import TYPE_CHECKING, Generic, Optional, Self, Sequence, TypeVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 import numpy as np
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 if TYPE_CHECKING:
     from operations import DataOperation
@@ -24,9 +25,7 @@ class EpochTags(BaseModel):
     @model_validator(mode="after")
     def validate_tags(self) -> Self:
         if self.btagtimes.size == 0 and self.etimes.size > 0:
-            self.btagtimes = np.full(
-                len(self.etimes), np.nan, dtype=self.etimes.dtype
-            )
+            self.btagtimes = np.full(len(self.etimes), np.nan, dtype=self.etimes.dtype)
         if self.trials.ndim != 1:
             raise ValueError("trials must be a 1D vector")
         if self.etags.ndim != 1:
@@ -69,8 +68,8 @@ class PreprocessConfig(BaseModel):
 
 
 class TrialsFilter(BaseModel):
-    blocks: Optional[int | Sequence[int]] = None
-    etags: Optional[int | Sequence[int]] = None
+    blocks: int | Sequence[int] | None = None
+    etags: int | Sequence[int] | None = None
 
     @model_validator(mode="after")
     def _normalize_targets(self) -> Self:
@@ -80,12 +79,12 @@ class TrialsFilter(BaseModel):
 
 
 class DataModelBase(BaseModel):
-    model_config = {"arbitrary_types_allowed": True}
+    model_config: ClassVar[ConfigDict] = {"arbitrary_types_allowed": True}
 
     data: np.ndarray = Field(default_factory=lambda: np.array([]))
     tags: EpochTags = Field(default_factory=EpochTags)
     metadata: SubjectMetadata
-    prp_config: Optional[PreprocessConfig]
+    prp_config: PreprocessConfig | None
 
     @field_validator("data", mode="before")
     @classmethod
@@ -96,16 +95,12 @@ class DataModelBase(BaseModel):
 
 
 class DynamicDataModelBase(DataModelBase):
-    model_config = {"arbitrary_types_allowed": True}
+    model_config: ClassVar[ConfigDict] = {"arbitrary_types_allowed": True}
 
     time: np.ndarray = Field(default_factory=lambda: np.array([]))
 
 
-T = TypeVar("T", bound=DataModelBase)
-TT = TypeVar("TT", bound=DynamicDataModelBase)
-
-
-class PopulationData(BaseModel, Generic[T]):
+class PopulationData[T: DataModelBase](BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     pop_data: list[T]
@@ -139,7 +134,7 @@ class PopulationData(BaseModel, Generic[T]):
         return self.pop_data[index]
 
 
-class PopulationDynamicData(PopulationData[TT], Generic[TT]):
+class PopulationDynamicData[TT: DynamicDataModelBase](PopulationData[TT]):
     @property
     def time(self) -> np.ndarray:
         return self.pop_data[0].time

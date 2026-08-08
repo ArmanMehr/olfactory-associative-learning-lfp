@@ -1,10 +1,10 @@
 import logging
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal
 
 
 class ColorFormatter(logging.Formatter):
-    COLORS = {
+    COLORS: ClassVar[dict[str, str]] = {
         "DEBUG": "\033[36m",  # Cyan
         "INFO": "\033[32m",  # Green
         "WARNING": "\033[33m",  # Yellow

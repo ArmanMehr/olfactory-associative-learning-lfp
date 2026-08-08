@@ -1,10 +1,11 @@
+from collections.abc import Sequence
 from logging import getLogger
 from pathlib import Path
-from typing import Literal, Optional, Sequence, Tuple
+from typing import ClassVar, Literal
 
 import numpy as np
 import pywt
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from scipy.signal import spectrogram
 
 from base import DynamicDataModelBase
@@ -15,9 +16,12 @@ from utils.slice_utils import limit_array
 
 logger = getLogger(__name__)
 
+SPC_DATA_BASE_PATH = get_configs().SPC_DATA_BASE_PATH
+RATS_SAVEDATA_PREFIX = get_configs().RATS_SAVEDATA_PREFIX
+
 
 class WaveletConfig(BaseModel):
-    frange: Optional[Sequence[float]] = None
+    frange: Sequence[float] | None = None
     fres: int = 1
     method: str = "fft"
     wavelet: str = "cmorl1.5-1.0"
@@ -26,16 +30,16 @@ class WaveletConfig(BaseModel):
 class SpectrogramConfig(BaseModel):
     twin: float = 0.5
     tovp: float = 0.9
-    tlim: Optional[tuple[float, float]] = None
-    flim: Optional[tuple[float, float]] = None
+    tlim: tuple[float, float] | None = None
+    flim: tuple[float, float] | None = None
     window: Literal["boxcar", "hamming"] = "boxcar"
-    nfft: Optional[int] = 4096
+    nfft: int | None = 4096
     mode: str = "psd"
     causal_window: bool = True
 
 
 class SpectrogramData(DynamicDataModelBase):
-    model_config = {"arbitrary_types_allowed": True}
+    model_config: ClassVar[ConfigDict] = {"arbitrary_types_allowed": True}
 
     freqs: np.ndarray
     config: SpectrogramConfig
@@ -44,9 +48,9 @@ class SpectrogramData(DynamicDataModelBase):
 def compute_scales(
     sf: float,
     fres: int = 1,
-    frange: Optional[Sequence[float]] = None,
+    frange: Sequence[float] | None = None,
     wavelet: str = "cmorl1.5-1.0",
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """Compute CWT scales and corresponding frequencies for a given sampling frequency."""
     if frange is None:
         frange = (1.0, sf / 2.0)
@@ -95,8 +99,8 @@ def cwt(
 
 
 def compute_spectrogram(prp_data: PreprocessedData, config: SpectrogramConfig):
-    nperseg = int(round(config.twin * prp_data.metadata.srate))
-    noverlap = int(round(nperseg * config.tovp))
+    nperseg = round(config.twin * prp_data.metadata.srate)
+    noverlap = round(nperseg * config.tovp)
 
     data = prp_data.data
     time_data = prp_data.time
@@ -135,8 +139,8 @@ def compute_spectrogram(prp_data: PreprocessedData, config: SpectrogramConfig):
 def process_spectrogram(
     prp_data: PreprocessedData,
     config: SpectrogramConfig,
-    destination_path: Path | str = get_configs().SPC_DATA_BASE_PATH,
-    prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
+    destination_path: Path | str = SPC_DATA_BASE_PATH,
+    prefix: str = RATS_SAVEDATA_PREFIX,
 ) -> SpectrogramData:
     logger.info(f"Calculating spectrogram for Rat-{prp_data.metadata.ratnum}")
     destination_path = Path(destination_path)
@@ -154,8 +158,8 @@ def compute_spectrogram_erp(
     prp_data: PreprocessedData,
     config: SpectrogramConfig,
 ):
-    nperseg = int(round(config.twin * prp_data.metadata.srate))
-    noverlap = int(round(nperseg * config.tovp))
+    nperseg = round(config.twin * prp_data.metadata.srate)
+    noverlap = round(nperseg * config.tovp)
 
     data = prp_data.data.mean(axis=0)
 

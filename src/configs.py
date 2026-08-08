@@ -1,5 +1,6 @@
+from collections.abc import Callable, Sequence
 from functools import cache
-from typing import Callable, Literal, Sequence
+from typing import Literal
 
 from numpy import float16
 from pydantic import SkipValidation

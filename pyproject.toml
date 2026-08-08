@@ -27,7 +27,15 @@ project-includes = [
 
 [dependency-groups]
 dev = [
-    "basedpyright>=1.39.5",
     "pyrefly>=1.1.1",
+    "ruff>=0.16.2",
     "streamlit>=1.58.0",
 ]
+
+[tool.ruff.lint]
+ignore = [
+    "EXE002",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["pydantic.Field"]

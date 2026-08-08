@@ -2,6 +2,7 @@ from logging import getLogger
 from typing import Literal
 
 import numpy as np
+from matplotlib.axes import Axes
 from matplotlib.collections import QuadMesh
 from matplotlib.figure import Figure
 from matplotlib.gridspec import GridSpec
@@ -10,6 +11,7 @@ from pydantic import BaseModel
 from analysis import SimpleAnalysis
 from base import PopulationData
 from configs import get_configs
+from features.tfd import SpectrogramData
 from figures.figures_base import (
     TrialLabels,
     filter_average_spectrogram_over_trials,
@@ -116,7 +118,7 @@ def plot_spow_tf(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
 
     trial_labels = TrialLabels()
     mesh: QuadMesh | None = None
-    spec_axes: list = []
+    spec_axes: list[Axes] = []
     for row in range(2):
         for col in range(2):
             ax = fig.add_subplot(gs_inner[row, col])
@@ -262,7 +264,7 @@ def plot_spow_bars(fig: Figure, gs: GridSpec, config: Figure2Config) -> None:
         ax_list.append(ax)
 
         plot_labels: list[str] = []
-        analysis_data: list[PopulationData] = []
+        analysis_data: list[PopulationData[SpectrogramData]] = []
         for idx in range(2):
             trlab = trial_labels.get_filters(half=col, appetite=idx)
             spow_tmp = filter_average_spectrogram_over_trials(
@@ -448,10 +450,12 @@ def plot_spow_trend(
 
 
 def generate_figure_2(
-    config: Figure2Config = Figure2Config(),
+    config: Figure2Config | None = None,
     open_in_system: bool = False,
     save: bool = True,
 ) -> Figure:
+    if config is None:
+        config = Figure2Config()
     fig, gs = make_figure(
         grid_dimensions=config.grid_dimensions, fig_grid_coeff=config.fig_grid_coeff
     )

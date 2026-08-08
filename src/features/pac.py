@@ -1,13 +1,14 @@
 import shutil
+from collections.abc import Generator
 from datetime import timedelta
 from logging import getLogger
 from pathlib import Path
 from time import perf_counter
-from typing import Generator, Literal, cast
+from typing import ClassVar, Literal, cast
 
 import numpy as np
 from joblib import Parallel, delayed
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 import utils.slice_utils as su
 from base import DynamicDataModelBase, EpochTags, SubjectMetadata
@@ -17,6 +18,9 @@ from preprocess import PreprocessedData
 from utils.file_utils import save_json, save_pickle
 
 logger = getLogger(__name__)
+
+PAC_DATA_BASE_PATH = get_configs().PAC_DATA_BASE_PATH
+RATS_SAVEDATA_PREFIX = get_configs().RATS_SAVEDATA_PREFIX
 
 
 class PacConfig(BaseModel):
@@ -45,7 +49,10 @@ class PacConfig(BaseModel):
 class PacModel(DynamicDataModelBase):
     """Container for PAC results."""
 
-    model_config = {"arbitrary_types_allowed": True, "validate_assignment": True}
+    model_config: ClassVar[ConfigDict] = {
+        "arbitrary_types_allowed": True,
+        "validate_assignment": True,
+    }
 
     data: np.ndarray = Field(
         default_factory=lambda: np.array([], dtype=get_configs().DEFAULT_PAC_DTYPE)
@@ -259,13 +266,13 @@ def _tags_split_generator(tags: EpochTags, n_chunks: int) -> Generator[EpochTags
         trials_chunks, block_chunks, etag_chunks, etime_chunks, btagtime_chunks
     ):
         yield EpochTags.model_validate(
-            dict(
-                trials=trials_c,
-                blocks=block_c,
-                etags=etag_c,
-                etimes=etime_c,
-                btagtimes=btagtime_c,
-            )
+            {
+                "trials": trials_c,
+                "blocks": block_c,
+                "etags": etag_c,
+                "etimes": etime_c,
+                "btagtimes": btagtime_c,
+            }
         )
 
 
@@ -274,9 +281,9 @@ def process_pac(
     chan_phase: int,
     chan_amp: int,
     config: PacConfig,
-    save_path: Path | str | None = get_configs().PAC_DATA_BASE_PATH,
+    save_path: Path | str | None = PAC_DATA_BASE_PATH,
     n_chunks: int = 1,
-    prefix: str = get_configs().RATS_SAVEDATA_PREFIX,
+    prefix: str = RATS_SAVEDATA_PREFIX,
 ) -> PacModel:
     """
     Run PAC analysis on preprocessed data, optionally splitting into chunks.
