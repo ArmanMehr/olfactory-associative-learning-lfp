@@ -126,7 +126,7 @@ class TrialsBasedAnalysis[T](Analysis[T], ABC):
     ) -> np.ndarray:
         pipeline: list[DataOperation] = [
             FilterDataByTrials(comparison),
-            AverageOverAxis(axis=0),
+            AverageOverAxis(axis=0, ignore_nan=self.ignore_nan),
         ]
         filtered_data = pop_data.apply_operations_pipeline(pipeline)
         return filtered_data.data.squeeze()

@@ -263,6 +263,86 @@ class AverageOverAxis(DataOperation[T]):
         return data_model_new
 
 
+class OrOperationOverAxis(DataOperation[T]):
+    def __init__(
+        self,
+        axis: int | tuple[int, ...] = -1,
+        keepdims: bool = False,
+        ignore_nan: bool = False,
+        numeric_output: bool = True,
+    ) -> None:
+        self.axis = axis if isinstance(axis, tuple) else (axis,)
+        self.keepdims = keepdims
+        self.ignore_nan = ignore_nan
+        self.numeric_output = numeric_output
+
+    def apply(self, data_model: T) -> T:
+        data_model_new = data_model.model_copy(deep=True)
+        data_or = self._logical_or(
+            data_model_new.data,
+            ignore_nan=self.ignore_nan,
+            axis=self.axis,
+            keepdims=self.keepdims,
+        )
+        if self.numeric_output:
+            data_or = np.astype(data_or, data_model_new.data.dtype)
+
+        data_model_new.data = np.atleast_1d(data_or)
+        return data_model_new
+
+    @staticmethod
+    def _logical_or(
+        a,
+        ignore_nan: bool,
+        axis: int | Sequence[int] | None = None,
+        keepdims: bool = False,
+    ) -> np.ndarray:
+        a = np.asarray(a)
+        if ignore_nan:
+            a = np.where(np.isnan(a), False, a)
+        return np.logical_or.reduce(a, axis=axis, keepdims=keepdims)
+
+
+class AndOperationOverAxis(DataOperation[T]):
+    def __init__(
+        self,
+        axis: int | tuple[int, ...] = -1,
+        keepdims: bool = False,
+        ignore_nan: bool = False,
+        numeric_output: bool = True,
+    ) -> None:
+        self.axis = axis if isinstance(axis, tuple) else (axis,)
+        self.keepdims = keepdims
+        self.ignore_nan = ignore_nan
+        self.numeric_output = numeric_output
+
+    def apply(self, data_model: T) -> T:
+        data_model_new = data_model.model_copy(deep=True)
+        data_or = self._logical_and(
+            data_model_new.data,
+            ignore_nan=self.ignore_nan,
+            axis=self.axis,
+            keepdims=self.keepdims,
+        )
+        if self.numeric_output:
+            data_or = np.astype(data_or, data_model_new.data.dtype)
+
+        data_model_new.data = np.atleast_1d(data_or)
+        return data_model_new
+
+    @staticmethod
+    def _logical_and(
+        a,
+        ignore_nan: bool,
+        axis: int | Sequence[int] | None = None,
+        keepdims: bool = False,
+    ) -> np.ndarray:
+        a = np.asarray(a)
+        if ignore_nan:
+            a = np.where(np.isnan(a), False, a)
+        return np.logical_and.reduce(a, axis=axis, keepdims=keepdims)
+
+
 class MaximumOverAxis(DataOperation[T]):
     def __init__(
         self,
@@ -325,6 +405,42 @@ class TakeInAxis(DataOperation[T]):
         )
         if not self.keepdims:
             data_model_new.data = data_model_new.data.squeeze()
+
+        return data_model_new
+
+
+class TakeTrials(DataOperation[T]):
+    def __init__(
+        self,
+        indices: np.ndarray | Sequence[int],
+        axis: int = 0,
+        keepdims: bool = False,
+    ) -> None:
+        self.indices = indices
+        self.axis = axis
+        self.keepdims = keepdims
+
+    def apply(self, data_model: T) -> T:
+        logger.debug(f"Taking {self.indices} in axis {self.axis}")
+        data_model_new = data_model.model_copy(deep=True)
+        data_model_new.data = np.take(
+            data_model_new.data, indices=self.indices, axis=self.axis
+        )
+        if not self.keepdims:
+            data_model_new.data = data_model_new.data.squeeze()
+
+        data_model_new.tags.etags = np.take(
+            data_model_new.tags.etags, indices=self.indices, axis=0
+        )
+        data_model_new.tags.etimes = np.take(
+            data_model_new.tags.etimes, indices=self.indices, axis=0
+        )
+        data_model_new.tags.blocks = np.take(
+            data_model_new.tags.blocks, indices=self.indices, axis=0
+        )
+        data_model_new.tags.btagtimes = np.take(
+            data_model_new.tags.btagtimes, indices=self.indices, axis=0
+        )
 
         return data_model_new
 

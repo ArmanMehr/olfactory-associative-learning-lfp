@@ -10,13 +10,22 @@ def calc_paired_pvalue(
     alternative: Literal["greater", "less", "two-sided"] = "two-sided",
     axis: int = 0,
 ) -> float | np.ndarray:
-
     if stat_test == "wilcoxon":
-        return sp.stats.wilcoxon(
+        pvals = sp.stats.wilcoxon(
             x=data[0], y=data[1], axis=axis, alternative=alternative
         ).pvalue
 
-    return sp.stats.ttest_rel(data[0], data[1], axis=axis, alternative=alternative).pvalue
+    pvals = sp.stats.ttest_rel(
+        data[0], data[1], axis=axis, alternative=alternative
+    ).pvalue
+
+    if np.any(np.isnan(pvals)):
+        if isinstance(pvals, np.ndarray):
+            pvals = np.nan_to_num(pvals, nan=1)
+        else:
+            pvals = 1.0
+
+    return pvals
 
 
 def calc_unpaired_pvalue(
@@ -27,9 +36,13 @@ def calc_unpaired_pvalue(
 ) -> float | np.ndarray:
 
     if stat_test == "wilcoxon":
-        return sp.stats.ranksums(data[0], data[1], axis=axis, alternative=alternative).pvalue
+        return sp.stats.ranksums(
+            data[0], data[1], axis=axis, alternative=alternative
+        ).pvalue
 
-    return sp.stats.ttest_ind(data[0], data[1], axis=axis, alternative=alternative).pvalue
+    return sp.stats.ttest_ind(
+        data[0], data[1], axis=axis, alternative=alternative
+    ).pvalue
 
 
 def calc_1samp_pvalue(

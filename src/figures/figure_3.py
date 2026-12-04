@@ -720,10 +720,6 @@ def plot_pac_half_shift(fig: Figure, gs: GridSpec, config: Figure3Config):
     if config.baseline_norm:
         pac = pac.apply_operation(BaselineNormalize(axis=-1))
 
-    # pac = pac.apply_operation(
-    #     LimitDataTime(time_limits=(0, np.max(config.peak_tlim)), axis=-1)
-    # )
-
     trlab = TrialLabels()
     peaks = []
     for half_idx in range(len(trlab.half_labels)):

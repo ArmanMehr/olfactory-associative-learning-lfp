@@ -134,6 +134,7 @@ class ColorbarPlotter(Plotter):
     location: Literal["left", "top", "right", "bottom"] = "right"
     ticks_pos: Literal["left", "right"] | None = None
     shrink: float = 1.0
+    fraction: float | None = None
     pad: float = 0
     label: str | None = None
     label_loc: str = "center"
@@ -142,6 +143,9 @@ class ColorbarPlotter(Plotter):
     def plot(self, ax: Axes | np.ndarray | None = None) -> None:  # type: ignore
         if getattr(self, "mesh", None) is None:
             raise ValueError("mesh attribute must be set before plotting")
+        cbar_kwargs = {}
+        if self.fraction is not None:
+            cbar_kwargs["fraction"] = self.fraction
         plot_mesh_colorbar(
             self.mesh,
             fig=self.fig,
@@ -153,6 +157,7 @@ class ColorbarPlotter(Plotter):
             ticks_pos=self.ticks_pos,
             label=self.label,
             label_loc=self.label_loc,
+            **cbar_kwargs,
         )
 
 
@@ -466,8 +471,8 @@ class BaseSingleBarPlotter(BaseBarPlotter, ABC):
 
 
 class SingleBarPlotter(BaseSingleBarPlotter):
-    xtlabels: str | list[str] | None = None
-    colors: list[str] | None = None
+    xtlabels: str | Sequence[str] | None = None
+    colors: Sequence[str] | None = None
     bar_width: float = 0.75
     capsize: float = 2.0
     sample_axis: int = 1

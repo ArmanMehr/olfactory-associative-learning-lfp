@@ -131,8 +131,8 @@ def plot_bar(
     xtlabels: str | Sequence[str] | None = None,
     ylabel: str | None = None,
     bar_width: float = 0.75,
-    colors: list[str] | None = None,
-    labels: list[str] | None = None,
+    colors: Sequence[str] | None = None,
+    labels: Sequence[str] | None = None,
     capsize: float = 2.0,
     ax: Axes | None = None,
 ) -> Axes:
@@ -388,8 +388,13 @@ def save_figure(
     if not open_in_system and get_configs().LOG_LEVEL != "DEBUG":
         return
     if platform.system() == "Darwin":
-        subprocess.call(("open", f"{save_path}.png"))
-    if platform.system() == "Windows":
+        subprocess.Popen(["open", f"{save_path}.png"])
+    elif platform.system() == "Windows":
         os.startfile(f"{save_path}.png")  # type: ignore[attr-defined]
     else:
-        subprocess.call(("xdg-open", f"{save_path}.png"))
+        subprocess.Popen(
+            ["xdg-open", f"{save_path}.png"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )

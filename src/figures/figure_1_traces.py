@@ -1,10 +1,12 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from pydantic import BaseModel
 
 from configs import get_configs
 from features.psd import WelchConfig, compute_psd
@@ -18,6 +20,31 @@ from operations import (
 )
 from preprocess import PreprocessedData
 from repository import DataRepository
+from utils.plot_utils import save_figure
+
+
+class Figure1TracesConfig(BaseModel):
+    model_config = {"arbitrary_types_allowed": True}
+
+    base_path: str = get_configs().PRP_DATA_BASE_PATH
+    ma_ord: int = 0
+    time_limits: tuple[float, float] = (-0.5, 6.5)
+    trace_figsize: tuple[float, float] = (8, 5)
+
+    psd_baseline_time_limits: tuple[float, float] = (-3, 0)
+    psd_stimulus_time_limits: tuple[float, float] = (0.26, 3.26)
+    psd_window_duration: int = 1
+    psd_freq_limits: tuple[float, float] = (0, 50)
+    psd_nfft: int = 8192
+    psd_relative: bool = True
+    psd_hide_freq_axis: bool = True
+    psd_freq_tick_step: int | None = None
+    psd_series_labels: tuple[str, str] = ("Appetitive odor", "Baseline (Rest)")
+    psd_figsize: tuple[float, float] = (5, 5)
+    colors: tuple[str, str] = ("navy", "royalblue")
+
+    figure_name: str = "figure_1_traces"
+    dpi: int = 500
 
 
 @dataclass(frozen=True)
@@ -38,8 +65,8 @@ class StimulusBar:
 DEFAULT_TRIAL = TrialSelection(subject_index=5, event_tag=20, trial_index=6)
 
 DEFAULT_STIMULI = (
-    StimulusBar("Odor", (260, 6000), "#7ca655"),
-    StimulusBar("Sound", (0, 260), "#e06742"),
+    StimulusBar("Odor", (260, 6000), "navy"),
+    StimulusBar("Sound", (0, 1), "royalblue"),
 )
 
 
@@ -81,7 +108,6 @@ def _add_stimulus_bars(
     stimuli: Sequence[StimulusBar],
     bar_offset: float = 0.2,
     text_offset: float = 0.6,
-    text_x_offset: float = -300,
     bar_linewidth: float = 7,
     fontsize: int = 12,
 ) -> None:
@@ -94,15 +120,12 @@ def _add_stimulus_bars(
             [t_start, t_end], np.ones(2) * bar_y, lw=bar_linewidth, color=stim.color
         )
 
-        text_x = (
-            stim.text_x
-            if stim.text_x is not None
-            else ((t_start + t_end) / 2 - text_x_offset)
-        )
+        text_x = stim.text_x if stim.text_x is not None else (t_start + t_end) / 2
         ax.text(
             text_x,
             bar_y + text_offset,
             stim.label,
+            ha="center",
             fontweight="bold",
             fontsize=fontsize,
             color=stim.color,
@@ -118,7 +141,6 @@ def plot_lfp_traces(
     figsize: tuple[float, float] = (8, 5),
     trace_color: str = "k",
     trace_linewidth: float = 1,
-    text_x_offset: float = -300,
 ) -> tuple[Figure, np.ndarray]:
     time_ms, traces, channels = _prepare_lfp_data(repo, time_limits, trial, ma_ord)
 
@@ -132,16 +154,16 @@ def plot_lfp_traces(
         ax.plot(time_ms, trace, color=trace_color, lw=trace_linewidth)
         ax.set_ylabel(channel_name, fontsize=12, fontweight="bold")
 
-    _add_stimulus_bars(axes[0], stimuli, text_x_offset=text_x_offset)
+    _add_stimulus_bars(axes[0], stimuli)
 
     return fig, axes
 
 
 def _load_psd_source(
     repo: DataRepository,
-    time_limits: tuple[float, float] | None,
+    time_limits: tuple[float, float],
     trial: TrialSelection,
-) -> tuple[PreprocessedData, tuple[float, float]]:
+) -> PreprocessedData:
     prp_data = repo.get_all_data().apply_operations_pipeline(
         [
             LimitDataTime(time_limits=time_limits, axis=-1),
@@ -149,29 +171,30 @@ def _load_psd_source(
             TakeInAxis(indices=[trial.trial_index], axis=0),
         ]
     )
-    rat_data: PreprocessedData = prp_data.pop_data[trial.subject_index]
-
-    if time_limits is None:
-        time_limits = (rat_data.time[0], rat_data.time[-1])
-
-    return rat_data, time_limits
+    return prp_data.pop_data[trial.subject_index]
 
 
 def _validate_psd_config(
-    time_limits: tuple[float, float], psd_config: WelchConfig
+    baseline_time_limits: tuple[float, float],
+    stimulus_time_limits: tuple[float, float],
+    psd_config: WelchConfig,
 ) -> None:
-    if time_limits[0] >= 0:
-        raise ValueError("Time limits should include baseline")
+    if baseline_time_limits[1] > stimulus_time_limits[0]:
+        raise ValueError("Baseline window must end before the stimulus window starts")
 
-    if psd_config.window_duration > -time_limits[0]:
-        raise ValueError(
-            "The window duration in psd config must be equal or higher than baseline duration."
-        )
+    for name, tlim in (
+        ("baseline", baseline_time_limits),
+        ("stimulus", stimulus_time_limits),
+    ):
+        if tlim[0] >= tlim[1]:
+            raise ValueError(f"PSD {name} time limits must be increasing, got {tlim}")
 
-    if psd_config.window_duration > time_limits[1]:
-        raise ValueError(
-            "The window duration in psd config must be equal or higher than post-stimulus duration."
-        )
+        window_duration = tlim[1] - tlim[0]
+        if psd_config.window_duration > window_duration:
+            raise ValueError(
+                f"The window duration in psd config must be lower or equal to the "
+                f"psd {name} window duration ({window_duration})."
+            )
 
 
 def _style_psd_axes(
@@ -204,7 +227,8 @@ def _style_psd_axes(
 
 def plot_spectrum_trace(
     repo: DataRepository,
-    time_limits: tuple[float, float] | None,
+    baseline_time_limits: tuple[float, float],
+    stimulus_time_limits: tuple[float, float],
     psd_config: WelchConfig,
     trial: TrialSelection = DEFAULT_TRIAL,
     colors: Sequence[str] | None = None,
@@ -213,17 +237,22 @@ def plot_spectrum_trace(
     series_labels: tuple[str, str] = ("Appetitive odor", "Baseline (Rest)"),
     freq_tick_step: int | None = 2,
 ) -> tuple[Figure, np.ndarray]:
-    rat_data, time_limits = _load_psd_source(repo, time_limits, trial)
-    _validate_psd_config(time_limits, psd_config)
+    _validate_psd_config(baseline_time_limits, stimulus_time_limits, psd_config)
 
-    baseline_tlim = (time_limits[0], 0)
-    stimulus_tlim = (0, time_limits[1])
+    rat_data = _load_psd_source(
+        repo,
+        (
+            min(baseline_time_limits[0], stimulus_time_limits[0]),
+            max(baseline_time_limits[1], stimulus_time_limits[1]),
+        ),
+        trial,
+    )
 
     psd_baseline = compute_psd(
-        _limit_window(rat_data, baseline_tlim), config=psd_config
+        _limit_window(rat_data, baseline_time_limits), config=psd_config
     )
     psd_stimulus = compute_psd(
-        _limit_window(rat_data, stimulus_tlim), config=psd_config
+        _limit_window(rat_data, stimulus_time_limits), config=psd_config
     )
 
     nchans = psd_stimulus.metadata.nch
@@ -279,28 +308,56 @@ def plot_spectrum_trace(
     return fig, axes
 
 
-if __name__ == "__main__":
-    ma_ord = 0
-    time_limits = (-0.5, 6.5)
+def generate_figure_1_traces(
+    config: Figure1TracesConfig | None = None,
+    save: bool = True,
+) -> tuple[Figure, Figure]:
+    if config is None:
+        config = Figure1TracesConfig()
 
-    repo = DataRepository(get_configs().PRP_DATA_BASE_PATH)
-    fig, ax = plot_lfp_traces(repo, time_limits=time_limits, ma_ord=ma_ord)
-    fig.savefig("figures/figure_1_lfp_traces.png", dpi=400)
-    fig.savefig("figures/figure_1_lfp_traces.svg", dpi=400)
+    repo = DataRepository(config.base_path)
+    fig_lfp, _ = plot_lfp_traces(
+        repo,
+        time_limits=config.time_limits,
+        ma_ord=config.ma_ord,
+        figsize=config.trace_figsize,
+    )
 
     psd_config = WelchConfig(
-        window_duration=1, freq_limits=(0, 50), nfft=8192, relative_psd=True
+        window_duration=config.psd_window_duration,
+        freq_limits=config.psd_freq_limits,
+        nfft=config.psd_nfft,
+        relative_psd=config.psd_relative,
     )
-    fig, ax = plot_spectrum_trace(
+    fig_psd, _ = plot_spectrum_trace(
         repo,
-        time_limits=(-3, 3),
+        baseline_time_limits=config.psd_baseline_time_limits,
+        stimulus_time_limits=config.psd_stimulus_time_limits,
         psd_config=psd_config,
-        colors=["#7ca655", "#e06742"],
-        hide_freq_axis=True,
-        freq_tick_step=None,
+        colors=list(config.colors),
+        hide_freq_axis=config.psd_hide_freq_axis,
+        freq_tick_step=config.psd_freq_tick_step,
+        series_labels=config.psd_series_labels,
+        figsize=config.psd_figsize,
     )
 
-    fig.savefig("figures/figure_1_psd_traces.png", dpi=400)
-    fig.savefig("figures/figure_1_psd_traces.svg", dpi=400)
+    if save:
+        save_figure(
+            fig_lfp,
+            figure_name=config.figure_name,
+            base_path=Path(get_configs().FIGURES_BASE_PATH),
+            dpi=config.dpi,
+            open_in_system=True,
+        )
+        save_figure(
+            fig_psd,
+            figure_name=f"{config.figure_name}_psd",
+            base_path=Path(get_configs().FIGURES_BASE_PATH),
+            dpi=config.dpi,
+            open_in_system=True,
+        )
+    return fig_lfp, fig_psd
 
-    plt.show()
+
+if __name__ == "__main__":
+    generate_figure_1_traces()

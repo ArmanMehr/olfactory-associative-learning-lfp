@@ -9,6 +9,7 @@ dependencies = [
     "joblib>=1.5.3",
     "matplotlib",
     "numpy",
+    "pandas>=3.0.5",
     "pillow>=12.2.0",
     "pydantic>=2.13.2",
     "pydantic-settings>=2.14.0",
@@ -18,18 +19,10 @@ dependencies = [
     "tqdm>=4.67.3",
 ]
 
-[tool.pyrefly]
-preset = 'default'
-project-includes = [
-    "**/*.py*",
-    "**/*.ipynb",
-]
-
 [dependency-groups]
 dev = [
-    "pyrefly>=1.1.1",
+    "pyrefly>=1.2.0",
     "ruff>=0.16.2",
-    "streamlit>=1.58.0",
 ]
 
 [tool.ruff.lint]
@@ -37,5 +30,10 @@ ignore = [
     "EXE002",
 ]
 
-[tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["pydantic.Field"]
+
+[tool.pyrefly]
+present = 'default'
+project-includes = [
+    "**/*.py*",
+    "**/*.ipynb",
+]

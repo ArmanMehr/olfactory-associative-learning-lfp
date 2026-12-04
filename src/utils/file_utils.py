@@ -79,9 +79,7 @@ def differentiate_config(path: Path | str, config: BaseModel | dict) -> bool:
     ]
 
     if not len(config_path) > 0:
-        logger.warning(
-            f"No config file found in {path!s} for checking the difference"
-        )
+        logger.warning(f"No config file found in {path!s} for checking the difference")
         return True
 
     return bool(

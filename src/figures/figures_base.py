@@ -81,7 +81,10 @@ class TrialLabels:
 
 
 def make_figure(
-    grid_dimensions: tuple[int, int], fig_grid_coeff: tuple[float, float] = (1, 1)
+    grid_dimensions: tuple[int, int],
+    fig_grid_coeff: tuple[float, float] = (1, 1),
+    height_ratios: Sequence[float] | None = None,
+    width_ratios: Sequence[float] | None = None,
 ) -> tuple[Figure, GridSpec]:
     fig = plt.figure(
         figsize=(
@@ -90,7 +93,13 @@ def make_figure(
         ),
         constrained_layout=True,
     )
-    gs = GridSpec(grid_dimensions[0], grid_dimensions[1], figure=fig)
+    gs = GridSpec(
+        grid_dimensions[0],
+        grid_dimensions[1],
+        figure=fig,
+        height_ratios=height_ratios,
+        width_ratios=width_ratios,
+    )
     return fig, gs
 
 
@@ -106,6 +115,8 @@ def get_preprocessed_beh_data(
     target_beh_tags: Sequence[int],
     remove_badepochs: bool,
     baseline_normalize: bool,
+    baseline_tlim: tuple[float, float] | None = None,
+    binarize: bool = True,
 ) -> PopulationDynamicData[BehavioralData]:
     if ratnums is not None:
         beh_data = beh_repo.get_multiple_data(ratnums=ratnums)
@@ -120,12 +131,13 @@ def get_preprocessed_beh_data(
     if time_limits is not None:
         beh_data = beh_data.apply_operation(LimitDataTime(time_limits=time_limits))
 
-    beh_data = beh_data.apply_operation(
-        BinarizeBehavioralData(tags_to_one=target_beh_tags)
-    )
+    if binarize:
+        beh_data = beh_data.apply_operation(
+            BinarizeBehavioralData(tags_to_one=target_beh_tags)
+        )
 
     if baseline_normalize:
-        beh_data = beh_data.apply_operation(BaselineNormalize(time_lim=(-0.5, -0.25)))
+        beh_data = beh_data.apply_operation(BaselineNormalize(time_lim=baseline_tlim))
 
     return beh_data
 
