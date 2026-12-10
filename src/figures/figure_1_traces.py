@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.patches import ConnectionPatch
 from pydantic import BaseModel
 
 from configs import get_configs
@@ -29,6 +30,7 @@ class Figure1TracesConfig(BaseModel):
     base_path: str = get_configs().PRP_DATA_BASE_PATH
     ma_ord: int = 0
     time_limits: tuple[float, float] = (-0.5, 6.5)
+    vertical_line_times_s: list[float] = [0]
     trace_figsize: tuple[float, float] = (8, 5)
 
     psd_baseline_time_limits: tuple[float, float] = (-3, 0)
@@ -65,8 +67,8 @@ class StimulusBar:
 DEFAULT_TRIAL = TrialSelection(subject_index=5, event_tag=20, trial_index=6)
 
 DEFAULT_STIMULI = (
-    StimulusBar("Odor", (260, 6000), "navy"),
-    StimulusBar("Sound", (0, 1), "royalblue"),
+    StimulusBar("Odor\n260–6000 ms", (260, 6000), "black"),
+    StimulusBar("Sound\n0–100 ms", (0, 100), "gray"),
 )
 
 
@@ -109,27 +111,31 @@ def _add_stimulus_bars(
     bar_offset: float = 0.2,
     text_offset: float = 0.6,
     bar_linewidth: float = 7,
-    fontsize: int = 12,
-) -> None:
+    fontsize: int = 9,
+) -> float:
     _, y_top = ax.get_ylim()
     bar_y = y_top + bar_offset
 
     for stim in stimuli:
         t_start, t_end = stim.time_range
         ax.plot(
-            [t_start, t_end], np.ones(2) * bar_y, lw=bar_linewidth, color=stim.color
+            [t_start, t_end],
+            np.ones(2) * bar_y,
+            lw=bar_linewidth,
+            color=stim.color,
+            solid_capstyle="butt",
         )
-
         text_x = stim.text_x if stim.text_x is not None else (t_start + t_end) / 2
         ax.text(
             text_x,
             bar_y + text_offset,
             stim.label,
             ha="center",
-            fontweight="bold",
+            fontweight="semibold",
             fontsize=fontsize,
             color=stim.color,
         )
+    return bar_y
 
 
 def plot_lfp_traces(
@@ -141,6 +147,7 @@ def plot_lfp_traces(
     figsize: tuple[float, float] = (8, 5),
     trace_color: str = "k",
     trace_linewidth: float = 1,
+    vertical_line_times_s: Sequence[float] = (0.0, 6.0),
 ) -> tuple[Figure, np.ndarray]:
     time_ms, traces, channels = _prepare_lfp_data(repo, time_limits, trial, ma_ord)
 
@@ -152,9 +159,28 @@ def plot_lfp_traces(
     for ax, trace, channel_name in zip(axes, traces, channels):
         _hide_spines_and_ticks(ax)
         ax.plot(time_ms, trace, color=trace_color, lw=trace_linewidth)
+        ax.set_xlim(np.asarray(time_limits) * 1e3)
         ax.set_ylabel(channel_name, fontsize=12, fontweight="bold")
 
-    _add_stimulus_bars(axes[0], stimuli)
+    bar_y = _add_stimulus_bars(axes[0], stimuli)
+    for time_s in vertical_line_times_s:
+        time_ms = time_s * 1e3
+        fig.add_artist(
+            ConnectionPatch(
+                xyA=(time_ms, bar_y),
+                coordsA=axes[0].transData,
+                xyB=(time_ms, 0),
+                coordsB=axes[-1].get_xaxis_transform(),
+                axesA=axes[0],
+                axesB=axes[-1],
+                color="gray",
+                linewidth=2,
+                linestyle="--",
+                alpha=0.8,
+                zorder=10,
+                clip_on=False,
+            )
+        )
 
     return fig, axes
 
@@ -319,6 +345,7 @@ def generate_figure_1_traces(
     fig_lfp, _ = plot_lfp_traces(
         repo,
         time_limits=config.time_limits,
+        vertical_line_times_s=config.vertical_line_times_s,
         ma_ord=config.ma_ord,
         figsize=config.trace_figsize,
     )

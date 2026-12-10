@@ -14,6 +14,7 @@ from features.tfd import SpectrogramConfig, process_spectrogram
 from figures.figure_2 import Figure2Config, generate_figure_2
 from figures.figure_3 import Figure3Config, generate_figure_3
 from figures.figure_4 import Figure4Config, generate_figure_4
+from figures.sup_figure_1 import SupFigure1Config, generate_sup_fig_1
 from figures.sup_figure_2 import SupFigure2Config, generate_sup_fig_2
 from figures.sup_figure_3 import DEFAULT_SUPFIG3_CONFIG, generate_sup_fig_3
 from operations import LimitDataTime
@@ -313,6 +314,10 @@ if __name__ == "__main__":
         # Figure 4
         fig4_config = Figure4Config()
         generate_figure_4(fig4_config)
+
+        # Supplementary Figure 1
+        supfig1_config = SupFigure1Config()
+        generate_sup_fig_1(supfig1_config)
 
         # Supplementary Figure 2
         supfig2_config = SupFigure2Config()
